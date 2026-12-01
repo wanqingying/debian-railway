@@ -1,9 +1,9 @@
 # mcmod.cn — scraping and ranking
 
 Reads mod data from [mcmod.cn](https://www.mcmod.cn) into the SQLite dataset `data/mcmod.db`, and ranks
-it. Everything runs **inside this container** and drives the **visible** Chromium (KasmVNC display `:1`,
-DevTools on `127.0.0.1:9222`) — never a headless browser and never a second browser, so you can watch
-the pages open in the VNC view.
+it. Everything runs **inside this container** and drives the one **headless** Chrome (DevTools on
+`127.0.0.1:9222`) — never a second browser. There is no window to watch: progress is written to the
+`runs` table and pages can be inspected with `pw screenshot --filename=<file>`.
 
 | file | role |
 |---|---|
@@ -81,7 +81,8 @@ Verified by comparing the same page anonymous vs signed in:
 | anonymous | **absent from the DOM** (`收藏` occurs 0 times) | present |
 | signed in | present, with numbers | present |
 
-So **log in to mcmod.cn once in the container browser** (VNC view → `https://127.0.0.1:8444/vnc.html`).
+So **log in to mcmod.cn once in the container browser** (`pw goto https://www.mcmod.cn/login/`, then
+`pw screenshot --filename=/tmp/login.png` into the chat to scan/complete the login — see `interactive-browser.md` §3).
 The login lives in the on-volume profile (`/workspace/.opencode/config/chrome-profile`) and survives a
 redeploy. If `推荐/收藏/关注` come back null the scraper logs
 `WARNING: … the browser session is not signed in`.
@@ -123,8 +124,8 @@ The `li` classes matter: `col-lg-4` are the simple label/value rows; `col-lg-12`
 5. **The list's first slot is a promoted / rotating placement.** `modlist.html?mcver=1.18.2&platform=1`
    returned Iron's Spells first at one point and Bigger Stacks first an hour later, with everything after
    unchanged. **"The first mod" is not a stable identifier.**
-6. **Closing the browser's last tab exits Chromium** (the VNC display survives), so `start-browser.sh`
-   checks the browser and the display separately.
+6. **Closing the browser's last tab does not exit Chrome** (headless keeps running with no page), so
+   `start-browser.sh` checks CDP rather than a display; open a tab with `pw goto <url>`.
 
 ## Background runs and progress
 

@@ -2,7 +2,8 @@
 
 **Audience:** a project that currently reads Reddit through a third-party API / scraper and wants to
 switch to "drive a real, logged-in browser over CDP". **Status:** measured end-to-end 2026-10-10 in
-the dev container (Chromium 154 + KasmVNC, Reddit account logged in). Companion docs:
+the dev container (Reddit account logged in in the container browser). The browser itself is now
+headless with CDP only (2026-12-01); the login step below reflects that. Companion docs:
 [`interactive-browser.md`](./interactive-browser.md) (how the browser runs),
 [`agent-web-access.md`](./agent-web-access.md) (adapter-CLI vs Playwright, general).
 
@@ -24,7 +25,7 @@ API key, no 403, full field set.
 
 ```
   ┌──────────────────────────── container ────────────────────────────┐
-  │  Chromium (KasmVNC :1)  ── CDP 127.0.0.1:9222 ──┐                  │
+  │  headless Chrome  ── CDP 127.0.0.1:9222 ─────────┐                  │
   │   └ logged-in reddit.com session (profile on /workspace volume)   │
   │                                                  │                │
   │  your code:  playwright-core connectOverCDP ─────┘                │
@@ -32,8 +33,8 @@ API key, no 403, full field set.
   └───────────────────────────────────────────────────────────────────┘
 ```
 
-Login is done **once, by hand** (QR/password) through the HTML5 VNC view; afterwards every tool
-attaches to the *same* session. One browser, many consumers.
+Login is done **once, by hand** (QR/password) through a screenshot (or a tunnelled DevTools frontend);
+afterwards every tool attaches to the *same* session. One browser, many consumers.
 
 ---
 
@@ -41,13 +42,13 @@ attaches to the *same* session. One browser, many consumers.
 
 ### 3.1 One-time: a logged-in browser
 
-1. Start the container browser (KasmVNC + Chromium + CDP) — in this repo `scripts/start-browser.sh`
+1. Start the container browser (headless Chrome + CDP) — in this repo `scripts/start-browser.sh`
    (see `interactive-browser.md`). It exposes **CDP on `127.0.0.1:9222`** and keeps the profile on
    the volume.
-2. Reach the HTML5 view over an SSH tunnel: `ssh -N -L 8444:127.0.0.1:8444 -p <PORT> root@<host>`,
-   then `https://127.0.0.1:8444/vnc.html`.
-3. In that browser, **log in to reddit.com once**. The session lands in the profile and survives
-   redeploys.
+2. Drive it to the login page (`pw goto https://www.reddit.com/login/`), then hand the step to a
+   person: `pw screenshot --filename=/tmp/login.png` into the chat for a QR/password step, or tunnel `9222`
+   and open the local Chrome DevTools frontend to type (`interactive-browser.md` §3).
+3. **Log in to reddit.com once**. The session lands in the profile and survives redeploys.
 4. Verify from inside the container:
    ```bash
    curl -s http://127.0.0.1:9222/json/version          # -> {"Browser":"Chrome/154…"}

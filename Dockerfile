@@ -74,27 +74,16 @@ ENV NODE_ENV=development \
 # build-essential : source-built Python deps (e.g. forbiddenfruit)
 # poppler-utils   : pdftotext for the book-to-skill skill
 # fontconfig + fonts-liberation : font rendering for overlay/render workers
-# chromium / chromium-l10n : the interactive browser. -l10n makes the UI language
-#                          switchable (Linux Chromium takes it from LANG)
-# fluxbox         : window manager (tabs/dialogs need one; without it the window is
-#                          unmapped and the VNC view is a grey screen)
-# fonts-noto-cjk  : without it every Chinese page renders as tofu
-# x11-utils/scrot : xwininfo/xdpyinfo and screenshots, for verification
+# fonts-noto-cjk  : without it every Chinese page renders as tofu, headless included
 # gh              : GitHub CLI, from GitHub's own apt source (not in Debian). Auth needs
 #                          no login step: it reads GH_TOKEN / GITHUB_TOKEN, which this
 #                          container already injects for git HTTPS.
 #
-# KasmVNC is not in Debian: it is a pinned GitHub-release .deb, downloaded here and
-# verified against a checksum baked into this file — it is the one artifact no distro
-# vouches for. Both amd64 and arm64 are published; other architectures skip the browser
-# instead of failing the build.
-#
-# Ordering inside the layer matters: the apt lists must still exist when the .deb is
-# installed, because its dependencies (libunwind8, libxfont2, xauth, x11-xkb-utils and a
-# few Perl modules) are resolved from them. Cleaning up first — which an earlier version
-# of this layer did — makes every one of those "not installable" even though bookworm has
-# them all.
-ARG KASMVNC_VERSION=1.5.2
+# The browser itself is NOT an apt package: it is the Chrome for Testing build that
+# playwright installs under PLAYWRIGHT_BROWSERS_PATH, run headless by
+# scripts/start-browser.sh. No X server, window manager or VNC is installed — the agent
+# drives it over CDP, and a human step is answered with a screenshot or a tunnelled
+# DevTools frontend (docs/interactive-browser.md).
 RUN mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
          -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
@@ -107,22 +96,8 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
         build-essential \
         poppler-utils \
         fontconfig fonts-liberation \
-        chromium chromium-l10n fluxbox fonts-noto-cjk x11-utils scrot \
+        fonts-noto-cjk \
         gh \
-    && arch="$(dpkg --print-architecture)" \
-    && case "$arch" in \
-         amd64) kasm_sha=5f4bfda43e89178782eac37ae463b1d95d16ac5e45da8b7989ec75404e764993 ;; \
-         arm64) kasm_sha=b847429cbcf95736fdd5c3be682eea38cae4d689f012eec9c2d5f221b175d1c2 ;; \
-         *)     kasm_sha="" ; echo "kasmvnc: no .deb for $arch — skipping the interactive browser" ;; \
-       esac \
-    && if [ -n "$kasm_sha" ]; then \
-         url="https://github.com/kasmtech/KasmVNC/releases/download/v${KASMVNC_VERSION}/kasmvncserver_debian_bookworm_${KASMVNC_VERSION}_${arch}.deb"; \
-         echo "kasmvnc: $url" && \
-         curl -fsSL --retry 3 -o /tmp/kasmvnc.deb "$url" && \
-         echo "${kasm_sha}  /tmp/kasmvnc.deb" | sha256sum -c - && \
-         apt-get install -y --no-install-recommends /tmp/kasmvnc.deb && \
-         rm -f /tmp/kasmvnc.deb; \
-       fi \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # ---- uv + Python 3.12 ----
@@ -195,12 +170,14 @@ RUN npm i -g neon \
 # @railway/cli: ships a postinstall → needs --allow-scripts under npm 11
 # openchamber : the web UI that manages its own embedded OpenCode server. PINNED
 #               to the upstream npm release and paired with the OpenCode pin.
-# playwright  : CLI + library for driving the in-container KasmVNC Chromium over CDP.
-#               **No browser download** — `playwright` only fetches browsers when you run
-#               `playwright install`, which we never do: we attach to the Chromium that
-#               scripts/start-browser.sh already runs (`attach --cdp` / connectOverCDP).
-#               PINNED, and the image also gets a `playwright-cli` shim (1.x exposes the
-#               CLI only as `playwright cli`) so the upstream skill's commands work as written.
+# playwright  : CLI + library for driving the headless Chrome over CDP, and the installer for
+#               that browser. The browser itself is fetched here, at build time, into
+#               PLAYWRIGHT_BROWSERS_PATH so it lives in the image: `~/.cache` is ephemeral, so an
+#               on-demand `playwright install` at boot would re-download ~210 MB every redeploy.
+#               `--no-shell` skips the deprecated headless-shell build (we run --headless=new),
+#               and `--with-deps` installs the system libraries Chrome needs (the apt layer above
+#               no longer pulls them in through Debian chromium). PINNED, and the image also gets
+#               a `playwright-cli` shim (1.x exposes the CLI only as `playwright cli`).
 # lark-cli    : the official Feishu/Lark CLI (larksuite/cli). The npm package is a JS
 #               launcher whose postinstall downloads the Go binary for this platform, so it
 #               needs --allow-scripts. PINNED (BD-004 = 1.0.99): a CLI that changes under
@@ -218,6 +195,16 @@ RUN npm i -g \
     && chmod +x /usr/local/bin/playwright-cli \
     && npm cache clean --force
 
+# ---- Headless browser: Chrome for Testing, baked in ----
+# PLAYWRIGHT_BROWSERS_PATH must be in scope for this RUN *and* for every later RUN and for the
+# container, so it is set here as an ENV rather than inline. `playwright install --with-deps`
+# runs apt, which needs its lists again after the layer above cleaned them.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN apt-get update -o Acquire::Languages=none \
+    && playwright install --with-deps --no-shell chromium \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /root/.cache/ms-playwright
+
 # ---- book-to-skill PDF extractors ----
 # The baked book-to-skill skill runs scripts/extract.py, which needs a PDF text
 # extractor: poppler's pdftotext (above) is preferred, pypdf / pdfminer.six are the
@@ -234,9 +221,12 @@ RUN pip3 install --break-system-packages --quiet pypdf pdfminer.six \
 RUN set -eu; \
     fail() { echo "ASSERT FAILED: $*" >&2; exit 1; }; \
     for t in git curl wget jq ffmpeg lsof unzip pdftotext gh uv pnpm doppler \
-             neon railway openchamber opencode codegraph chromium python3.12 node npm; do \
+             neon railway openchamber opencode codegraph python3.12 node npm; do \
       command -v "$t" >/dev/null 2>&1 || fail "$t not on PATH"; \
     done; \
+    CHROME_BIN="$(ls -d "${PLAYWRIGHT_BROWSERS_PATH}"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -1)"; \
+    [ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ] \
+      || fail "Chrome for Testing missing under ${PLAYWRIGHT_BROWSERS_PATH}"; \
     python3.12 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version' \
       || fail "python3.12 is not 3.12"; \
     python3 -c 'import pypdf, pdfminer' || fail "pypdf/pdfminer missing"; \
@@ -246,11 +236,7 @@ RUN set -eu; \
     test "$(codegraph --version)" = '1.6.7' || fail "codegraph is not 1.6.7"; \
     test "$(openchamber --version)" = '2.8.0' || fail "openchamber is not 2.8.0"; \
     test -f "$(npm root -g)/@openchamber/web/dist/index.html" || fail "OpenChamber Web UI missing"; \
-    if [ -f /usr/bin/kasmvncserver ] || command -v kasmvncserver >/dev/null 2>&1; then \
-      echo "kasmvnc: present ($(dpkg-query -W -f='${Version}' kasmvncserver 2>/dev/null))"; \
-    else \
-      echo "kasmvnc: absent (architecture without a published .deb) — browser will be skipped"; \
-    fi; \
+    echo "browser: headless Chrome for Testing at $CHROME_BIN"; \
     echo "baked toolchain OK"
 
 # ---- Bake non-sensitive opencode config (copied from host global config) ----

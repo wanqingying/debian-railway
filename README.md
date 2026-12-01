@@ -78,7 +78,7 @@ OpenChamber **2.0.1** 起，下面三种写法都会走原生 `POST /api/session
 
 - **版本锁定（BD）**：[versions/README.md](versions/README.md) — 这套环境所有开源组件的版本锁定手册（需锁定清单、如何判定"最新稳定版"、更新/跟车/回滚流程、验证清单、已知陷阱）；当前生效版本与刻意不升级项见 [versions/BD-INDEX.md](versions/BD-INDEX.md)，逐 BD 的取舍记录在 [versions/bd/](versions/bd/)。
 - **Railway CLI 完整参考**：[docs/railway-cli.md](docs/railway-cli.md) — 整理自 [Railway 官方 CLI 文档](https://docs.railway.com/cli)，覆盖安装、认证、全局选项及全部命令的详细用法（版本 5.41.2）。
-- **容器内可交互浏览器（KasmVNC）**：[docs/interactive-browser.md](docs/interactive-browser.md) — 在无 UI 的容器里跑真实 Chromium、从笔记本浏览器远程手动操作（含扫码/验证码登录），并把同一浏览器通过 CDP 交给 agent；含安装、配置、启动、访问、安全与排错，已端到端验证。
+- **容器内无头浏览器（CDP）**：[docs/interactive-browser.md](docs/interactive-browser.md) — 镜像内烤入 Chrome for Testing，以 `--headless=new` 常驻、CDP 只在 `127.0.0.1:9222`，profile 在卷上；agent 用 `pw`/`connectOverCDP`，需要人扫码时把截图发到对话或走 SSH 隧道开 DevTools 前端。无 X、无 VNC。含启动、配置、人类步骤、排错与验证清单。
 - **工作区（worktree）固定落盘**：[docs/worktrees.md](docs/worktrees.md) — worktree 就是会话的工作目录，所以必须建在卷上的 `/workspace/worktrees`：`wt` 封装（`new/list/remove/prune`，拒绝 `/workspace` 之外的根）、OpenChamber「新建 worktree」走同一目录的机制，以及目录被重部署删掉后如何把会话接回来。
 - **浏览器方案选型记录**：[docs/container-browser-gui.md](docs/container-browser-gui.md) — 各方案（自建 HTML5 桌面 / 无头 CDP 投屏 / 云浏览器 / ssh -X）的对比与决策依据。
 - **把工具链烘进镜像（改造本项目的计划）**：[docs/image-baking.md](docs/image-baking.md) — 来自 devcontainer 的一次真实迁移：运行时安装为什么会静默失败（镜像源 <1KB/s、发行版编译的浏览器需要更新的基础库）、由此得出的 7 条规则，以及**把本项目 `install-tools.sh` 的工作搬进 Dockerfile 的分步计划**（§4）。动 Dockerfile 的安装层之前先读它。

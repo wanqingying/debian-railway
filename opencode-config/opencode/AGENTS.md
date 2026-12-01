@@ -138,10 +138,11 @@ All code comments and documentation (README, docs, commit messages, PR descripti
 
 ## 浏览器
 
-本容器只有一个浏览器：窗口化 Chromium（`DISPLAY=:1`，VNC `8444` 经 SSH 隧道给人看和操作；CDP `127.0.0.1:9222` 给 agent 用）。扫码、验证码、OAuth 回调这类步骤让用户在 VNC 里完成。
+本容器只有一个浏览器：无头 Chrome for Testing（镜像内 `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`），CDP 在 `127.0.0.1:9222`，profile 在卷上。没有 X、没有 VNC。
 
-- 接同一个实例：`pw <子命令>`，或 `connectOverCDP("http://127.0.0.1:9222", {noDefaults:true,isLocal:true})`。别用 `playwright cli open`（会导航走用户当前标签页）。
-- 不要另起浏览器：不 `--headless`、不换 profile / 端口、不删 `SingletonLock` —— 会顶掉可视浏览器。卡住先按 `$XDG_CONFIG_HOME/opencode/docs/browser-self-check.md` 自检，重启用 `/scripts/start-browser.sh`。
+- 接同一个实例：`pw <子命令>`，或 `connectOverCDP("http://127.0.0.1:9222", {noDefaults:true,isLocal:true})`。别用 `playwright cli open`（会导航走当前标签页）。
+- 需要人操作（扫码、验证码、2FA）：`pw screenshot --filename=<文件>` 把图发到对话里；需要真人点击/输入时，让用户 SSH 隧道 `9222`，在本地 Chrome 打开 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:9222/devtools/page/<id>`。不要为了这些步骤去装 VNC 或另起窗口化浏览器。
+- 卡住先按 `$XDG_CONFIG_HOME/opencode/docs/browser-self-check.md` 自检，重启用 `/scripts/start-browser.sh`。
 
 ## 飞书 / Lark
 

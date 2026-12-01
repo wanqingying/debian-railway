@@ -1,5 +1,9 @@
 # Baking the browser stack into a derived image — devcontainer case study, Railway migration plan
 
+> **Status: partly historical.** §4's browser layers (chromium / chromium-l10n / fluxbox / KasmVNC)
+> were replaced on 2026-12-01 by a baked Chrome for Testing run headless
+> (`docs/interactive-browser.md`). The methodology and the remaining rules still apply.
+
 **Status:** **applied to both containers on 2026-10-29.**
 
 * downstream devcontainer: verified end-to-end — the container was rebuilt on the
