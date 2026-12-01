@@ -6,9 +6,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| BD | [BD-005](bd/BD-005.md) |
-| 冻结日期 | 2026-11-27 |
-| 状态 | `current`（2026-11-27 已部署，Railway `57283d19`；下游开发容器未同步） |
+| BD | [BD-006](bd/BD-006.md) |
+| 冻结日期 | 2026-12-01 |
+| 状态 | `current`（2026-12-01 部署；下游开发容器未同步） |
 
 ## 时间线
 
@@ -23,17 +23,18 @@
 | [BD-003](bd/BD-003.md) | 2026-11-09 | **2.2.6** | **2.7.0（fork 构建）** | **0.49.43** | 1.6.2 | **1.65.0** | `superseded by BD-003 (r1)` | ⏳ 待同步 | 一次跳到当时全部 latest：两个旧 Hold（#838、#6131）均解除；fork 补丁零冲突 rebase 到 v2.7.0 |
 | [BD-003](bd/BD-003.md)（r1） | 2026-11-09 | 2.2.6 | **2.7.0（fork 构建，第 2 个补丁）** | 0.49.43 | 1.6.2 | 1.65.0 | `superseded by BD-004` | ⏳ R2 已上传（2.7.0 / `22ec02bd…`）；下游 `init.sh` 待改 | 版本矩阵不变，只换 fork 产物：新增 `fix(ui-blocks): write root last in the guidance and its examples`（3fdff97fc），tarball sha256 `22ec02bd…` |
 | [BD-004](bd/BD-004.md) | 2026-11-09 | 2.2.6 | 2.7.0（fork 构建，第 2 个补丁） | 0.49.43 | 1.6.2 | 1.65.0 | `superseded by BD-005` | ✅ 已同步（2026-11-10，`0ca1796`） | 只新增 L1 工具 `@larksuite/cli@1.0.99`（L0 组合沿用 BD-003 r1）；读 docx/wiki 实测通过后才冻结，凭证目录软链到卷，重部署免重登 |
-| [BD-005](bd/BD-005.md) | 2026-11-27 | 2.4.2 | 2.8.0（官方 npm） | 0.49.85 | 1.6.4 | 1.65.1 | `current` | 未同步 | 移除 OpenChamber 自维护构建；同时升级 pnpm、KasmVNC 和 Bookworm digest。06:58 UTC 首发因 KasmVNC 资产名 404 失败，`981acd2` 修正后 07:0x 部署成功 |
+| [BD-005](bd/BD-005.md) | 2026-11-27 | 2.4.2 | 2.8.0（官方 npm） | 0.49.85 | 1.6.4 | 1.65.1 | `superseded by BD-006` | 未同步 | 移除 OpenChamber 自维护构建；同时升级 pnpm、KasmVNC 和 Bookworm digest。06:58 UTC 首发因 KasmVNC 资产名 404 失败，`981acd2` 修正后 07:0x 部署成功 |
+| [BD-006](bd/BD-006.md) | 2026-12-01 | **2.4.3** | 2.8.0（官方 npm，保持） | **0.49.93** | **1.6.7** | 1.65.1 | `current` | 未同步 | magic-context 修掉 OpenCode 2.3/2.4 请求超窗、`MC-S06` 后每轮被拒、历史缩短后消息漏发、网关 413 后十分钟 `Aborted`；OpenChamber 因 #7706 留在 2.8.0 |
 
 > 「下游同步」= 同一组锁点已落到下游开发容器（顺序与核对项见[手册 §9](README.md)）。没打勾说明该 BD 只在 railway 生效，两个容器行为会不一致。
 
 ## 活跃 Hold（刻意不升级）
 
-以下为**现网 BD-005** 的 Hold。
+以下为**现网 BD-006** 的 Hold。
 
 | 组件 | 暂缓 | 解除条件 |
 | --- | --- | --- |
-| OpenChamber | `2.8.1`：长时间运行后每次 `/health` 探测都可能长时间阻塞 Web 服务（[#7706](https://github.com/openchamber/openchamber/issues/7706)） | 官方稳定版包含修复，并验证长时间运行后的 `/health` |
+| OpenChamber | `2.8.1` / `2.8.2`：长时间运行后每次 `/health` 探测都可能长时间阻塞 Web 服务（[#7706](https://github.com/openchamber/openchamber/issues/7706)，修复 PR [#7703](https://github.com/openchamber/openchamber/pull/7703)、[#7707](https://github.com/openchamber/openchamber/pull/7707) 未合并） | 官方稳定版包含修复，并验证长时间运行后的 `/health` |
 | lark-cli | `1.0.100`：文档创建/更新失败的报告尚未排除（[#2935](https://github.com/larksuite/cli/issues/2935)）；凭证刷新也有待核对（[#2936](https://github.com/larksuite/cli/issues/2936)） | 新版在隔离授权下通过文档读写及暂时网络失败后的续期 |
 | ttyd | `1.7.7`：可选 Web 终端存在崩溃报告（[#1546](https://github.com/tsl0922/ttyd/issues/1546)）；保留旧 pin 不等于断言旧版不受影响 | 官方稳定版修复并验证鉴权及终端连接 |
 

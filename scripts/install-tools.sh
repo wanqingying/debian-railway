@@ -176,7 +176,7 @@ fi
 # install; this is the fallback when the baked copy is missing. Keep the pin in
 # sync with the Dockerfile line. Installed per boot because
 # /usr/local (npm global) is wiped on redeploy.
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.2}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.3}"
 log "OpenCode CLI (v2) ${OPENCODE_VERSION}"
 if ! command -v opencode >/dev/null 2>&1; then
   npm install -g --allow-scripts=@opencode/cli "@opencode/cli@${OPENCODE_VERSION}" >/dev/null \
@@ -195,7 +195,7 @@ log "resolved: openchamber $(openchamber --version 2>/dev/null || echo 'n/a') ·
 # moving parts in one container. Now the image is the source of truth; set
 # CODEGRAPH_UPGRADE=1 deliberately to track latest again (that path is kept as an escape
 # hatch, and it is non-fatal like everything else here).
-CODEGRAPH_VERSION="${CODEGRAPH_VERSION:-1.6.4}"
+CODEGRAPH_VERSION="${CODEGRAPH_VERSION:-1.6.7}"
 CODEGRAPH_UPGRADE="${CODEGRAPH_UPGRADE:-0}"
 if command -v codegraph >/dev/null 2>&1; then
   if [ "$CODEGRAPH_UPGRADE" = "0" ]; then
