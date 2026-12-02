@@ -905,6 +905,23 @@
       "posthog": {
         "type": "remote",
         "url": "https://mcp.posthog.com/mcp?readonly=true&mode=cli&project_id=722617"
+      },
+      // Hosted MCP servers. Railway requires OAuth (a project token is not
+      // accepted by the server), so it holds no credential here: creds live in
+      // the data dir and are obtained once with `opencode mcp auth railway`.
+      // Vercel accepts the account token as a bearer, so it skips OAuth
+      // entirely and reads the token from the environment.
+      "railway": {
+        "type": "remote",
+        "url": "https://mcp.railway.com"
+      },
+      "vercel": {
+        "type": "remote",
+        "url": "https://mcp.vercel.com",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:VERCEL_TOKEN}"
+        }
       }
     }
   }
