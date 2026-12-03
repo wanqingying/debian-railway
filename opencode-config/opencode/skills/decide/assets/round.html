@@ -100,12 +100,12 @@ const QUESTIONS = [
   {
     id: "q1", type: "single",
     title: "Q1 · <问题标题，用对方的说法>",
-    body: "一两行说清现在卡在哪，不写背景。",
+    body: "一两行说清要决定什么，以及判断离不开的事实。",
     options: [
       { choice: "rec", label: "同意 · <推荐做法>", primary: true },
       { choice: "alt", label: "不同意 · <具体替代方案>" }
     ],
-    detail: "<b>是什么</b>：…<br><b>差在哪</b>：…<br><b>选错会怎样</b>：…"
+    detail: "补充用户理解这道题所需的已查证信息，默认一小段。"
   },
   {
     id: "q2", type: "multi",
@@ -116,7 +116,7 @@ const QUESTIONS = [
       { choice: "b", label: "B", primary: true },
       { choice: "c", label: "C" }
     ],
-    detail: "<b>是什么</b>：…<br><b>差在哪</b>：…<br><b>选错会怎样</b>：…"
+    detail: "<ul><li>可按项补充当前状态或适用条件</li></ul>"
   }
 ];
 
