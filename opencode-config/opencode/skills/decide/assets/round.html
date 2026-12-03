@@ -1,13 +1,13 @@
 <!doctype html>
 <!--
   decide — round skeleton. Fill QUESTIONS, keep the plumbing.
-  Render with openchamber_render({ html, awaitAnswer: true }).
+  Generate with scripts/render-round.cjs; use the host's supported HTML answer mode.
 
   Shapes:
-    { id, type:'single', title, body, options:[{choice,label,primary?}], detail }
+    { id, type:'single', title, body, options:[{choice,label,primary?}], detail, requireExplicit? }
     { id, type:'multi',  title, body, options:[{choice,label,primary?}], detail }
 
-  Options with primary:true are selected by default (single: one, multi: any number).
+  Options with primary:true are selected by default, except when requireExplicit is true.
   The note box is always visible and always means a **note**. When it has text, a `作为答案` switch appears:
   turning it on makes the text the answer (options dim, the box outlines), `choice` becomes `custom`.
 
@@ -81,7 +81,7 @@
   <p class="hint">默认按推荐，只改不同意的。输入框是备注；要让这段文字当答案，打开右侧「作为答案」。</p>
   <div class="top"><span>已改动 <b id="n">0</b>/<span id="m">0</span></span><span class="muted" id="st"></span></div>
   <div id="cards"></div>
-  <div class="foot"><button id="send" class="btn primary" type="button">提交</button><span class="muted" id="pend"></span></div>
+  <div class="foot"><button id="send" class="btn primary" type="button">提交</button><span class="muted" id="pend" role="status"></span></div>
 </div>
 <script>
 // ---------- fill this ----------
@@ -112,42 +112,33 @@ const QUESTIONS = [
 // ---------- plumbing ----------
 const EXPLAIN = { choice: "__explain__", label: "解释一下" };
 const NOTE_IDLE = "备注（可选）";
-const A = {}, cards = document.getElementById("cards"), send = document.getElementById("send");
+const A = Object.create(null), cards = document.getElementById("cards"), send = document.getElementById("send");
 const nEl = document.getElementById("n"), mEl = document.getElementById("m");
 const stEl = document.getElementById("st"), pendEl = document.getElementById("pend");
 let done = false;
 
-// 卡片状态按 id 索引；id 重复会静默串卡，开发期先喊一声
-(() => {
-  const seen = new Set();
-  QUESTIONS.forEach(q => {
-    if (seen.has(q.id)) console.warn("[decide] duplicate question id:", q.id);
-    seen.add(q.id);
-  });
-})();
-
 const def = q => q.type === "multi"
   ? q.options.filter(o => o.primary).map(o => o.choice)
-  : (q.options.find(o => o.primary) || q.options[0]).choice;
+  : q.requireExplicit ? null : (q.options.find(o => o.primary) || q.options[0]).choice;
 const same = (x, y) => Array.isArray(x)
   ? x.length === y.length && x.every(v => y.includes(v))
   : x === y;
 
 function refresh() {
-  let changed = 0, explains = 0, customs = 0;
+  let changed = 0, explains = 0, undecided = 0;
   QUESTIONS.forEach(q => {
     const a = A[q.id];
     if (a.explain) explains++;
     else if (a.asAnswer || !same(a.value, a.def)) changed++;
-    if (a.asAnswer && !a.note.trim()) customs++;
+    if (a.value === null && !a.explain && !a.asAnswer) undecided++;
   });
   nEl.textContent = changed;
   mEl.textContent = QUESTIONS.length;
-  stEl.textContent = customs ? "「作为答案」还没写内容"
+  stEl.textContent = undecided ? `还有 ${undecided} 张确认卡需要作答`
     : explains ? `其中 ${explains} 张要解释，提交后我先讲清楚再重问`
     : changed ? "已改动，其余按推荐" : "全部按推荐";
-  send.disabled = done || customs > 0;
-  pendEl.textContent = customs ? `还有 ${customs} 张卡需要你写下答案` : "";
+  send.disabled = done || undecided > 0;
+  if (!done) pendEl.textContent = "";
 }
 
 function makeCard(q) {
@@ -159,7 +150,7 @@ function makeCard(q) {
     '<span class="lbl">作为答案</span></label></div>' +
     '<details><summary>背景信息</summary><div class="detail"></div></details>';
   el.querySelector("h3").textContent = q.title;
-  el.querySelector(".body").textContent = q.body;
+  el.querySelector(".body").textContent = q.body ?? "";
   el.querySelector(".detail").innerHTML = q.detail || "";
   const acts = el.querySelector(".acts"), note = el.querySelector(".note");
   const asAns = el.querySelector(".sw"), swBox = asAns.querySelector("input");
@@ -187,7 +178,13 @@ function makeCard(q) {
     b.type = "button";
     b.dataset.c = o.choice;
     b.className = "btn";
-    b.innerHTML = o.label + (o.primary ? '<span class="rec">推荐</span>' : "");
+    b.textContent = o.label;
+    if (o.primary) {
+      const tag = document.createElement("span");
+      tag.className = "rec";
+      tag.textContent = "推荐";
+      b.appendChild(tag);
+    }
     b.onclick = () => {
       if (o === EXPLAIN) {
         a.explain = true; a.asAnswer = false;
@@ -222,17 +219,21 @@ function makeCard(q) {
 QUESTIONS.forEach(makeCard);
 refresh();
 
-send.onclick = () => {
-  if (done) return;
+send.onclick = async () => {
+  if (done || send.disabled) return;
   const answers = QUESTIONS.map(q => {
     const a = A[q.id];
-    a.note = a.el.querySelector(".note").value.trim();     // 提交时重读
+    a.note = a.el.querySelector(".note").value;     // 提交时重读，保留原文
     if (a.explain) return { id: q.id, choice: "explain", note: a.note };
     if (a.asAnswer) return { id: q.id, choice: "custom", note: a.note };
     return { id: q.id, choice: a.value, note: a.note };
   });
-  if (answers.some(x => x.choice === "custom" && !x.note)) { refresh(); return; }
+  if (answers.some(x => x.choice === "custom" && !x.note.trim())) {
+    pendEl.textContent = "请填写自定义答案，或关闭「作为答案」。";
+    return;
+  }
   done = true; send.disabled = true;
+  pendEl.textContent = "正在回传…";
   const changed = QUESTIONS.filter(q => {
     const a = A[q.id];
     return !a.explain && (a.asAnswer || !same(a.value, a.def));
@@ -241,26 +242,30 @@ send.onclick = () => {
   const payload = { answers, bulk: changed === 0 && explains === 0 };
   const summary = `${answers.length} 个决策：${answers.length - changed - explains} 个按推荐，${changed} 个改动` +
     (explains ? `，${explains} 个要解释` : "");
-  // 唯一回传通道是 openchamber.submit。失败必须看得见：把 payload 摊在页面上。
+  // 超时只展示原答案，不重发。迟到的成功应撤下复制提示。
+  const timer = setTimeout(() => showPayload(payload, "回传暂未确认"), 8000);
   try {
-    if (!window.openchamber || typeof openchamber.submit !== "function") throw new Error("submit 不可用");
-    Promise.resolve(openchamber.submit(payload, summary)).catch(e => showPayload(payload, summary, e));
-  } catch (e) {
-    showPayload(payload, summary, e);
+    if (typeof window.openchamber?.submit !== "function") throw new Error("submit 不可用");
+    await window.openchamber.submit(payload, summary);
+    document.getElementById("fallback")?.remove();
+    send.textContent = "已提交";
+    pendEl.textContent = "";
+  } catch {
+    showPayload(payload, "自动回传没成功");
+  } finally {
+    clearTimeout(timer);
   }
 };
 
-function showPayload(payload, summary, err) {
-  document.getElementById("pend").textContent = "";
+function showPayload(payload, message) {
+  pendEl.textContent = message;
   let box = document.getElementById("fallback");
   if (!box) {
     box = document.createElement("div");
     box.id = "fallback";
     box.className = "card";
     box.style.marginTop = "12px";
-    box.innerHTML = '<p class="body" style="margin:0 0 .5rem">自动回传没成功' +
-      (err ? "（" + String(err.message || err) + "）" : "") +
-      "：把下面这段复制给我，答案不会丢。</p><pre class=out></pre>";
+    box.innerHTML = '<p class="body" style="margin:0 0 .5rem">把下面这段复制到聊天即可，无需重新填写。</p><pre class=out></pre>';
     document.querySelector(".wrap").appendChild(box);
   }
   box.querySelector(".out").textContent = JSON.stringify(payload, null, 1);
