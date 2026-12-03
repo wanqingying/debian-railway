@@ -14,6 +14,10 @@
   Submit: { answers:[{id, choice, note}], bulk }
     choice: an option value, or an array for multi; reserved values `explain` and `custom`.
   Notes are read at submit time, never when an option was clicked.
+
+  Submitting freezes the page: controls are disabled, layout stays, the chosen option keeps its
+  highlight. A failed hand-over stays frozen too and only offers the payload to copy — one state,
+  no re-answer, no second version.
 -->
 <html lang="zh">
 <head>
@@ -39,6 +43,10 @@
   .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground);
                               border-color: var(--primary); }
   .btn.dim { opacity: .35; }
+  .btn:disabled { cursor: default; }
+  .card.frozen .acts .btn:not([aria-pressed="true"]) { opacity: .4; }
+  .card.frozen .note { opacity: .55; }
+  .card.frozen .sw { opacity: .5; cursor: default; }
   .rec { font-size: .64rem; letter-spacing: .03em; color: var(--muted-foreground); margin-left: .4rem; }
   .btn[aria-pressed="true"] .rec { color: inherit; opacity: .7; }
   .noterow { display: flex; gap: .5rem; align-items: center; margin-top: .7rem; padding-top: .6rem;
@@ -237,8 +245,7 @@ send.onclick = async () => {
     pendEl.textContent = "请填写自定义答案，或关闭「作为答案」。";
     return;
   }
-  done = true; send.disabled = true;
-  pendEl.textContent = "正在回传…";
+  freeze("正在回传…");
   const changed = QUESTIONS.filter(q => {
     const a = A[q.id];
     return !a.explain && (a.asAnswer || !same(a.value, a.def));
@@ -254,13 +261,26 @@ send.onclick = async () => {
     await window.openchamber.submit(payload, summary);
     document.getElementById("fallback")?.remove();
     send.textContent = "已提交";
-    pendEl.textContent = "";
+    pendEl.textContent = "已提交，页面已锁定";
   } catch {
     showPayload(payload, "自动回传没成功");
   } finally {
     clearTimeout(timer);
   }
 };
+
+function freeze(message) {
+  done = true;
+  send.disabled = true;
+  QUESTIONS.forEach(q => {
+    const el = A[q.id].el;
+    el.classList.add("frozen");
+    el.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    el.querySelector(".note").disabled = true;
+    el.querySelector(".sw input").disabled = true;
+  });
+  if (message) pendEl.textContent = message;
+}
 
 function showPayload(payload, message) {
   pendEl.textContent = message;

@@ -34,6 +34,7 @@ node <本-skill-目录>/scripts/render-round.cjs /path/to/questions.json
 
 - 题目写清卡在哪、建议选什么以及为什么；默认只选中推荐项（多选可全不选）。授权类单选设 `requireExplicit: true`，不预选任何选项。
 - 常驻输入框用于备注，打开「作为答案」则以输入文字替代所选选项。「解释一下」表示该题未决。
+- **提交即冻结**：点提交后所有控件禁用、布局不变、已选项保持高亮；回传失败也保持冻结，只把 payload 摊出来供复制，不解冻、不重发、不产生第二版答案。
 - 回传只走 `openchamber.submit({ answers: [{ id, choice, note }], bulk }, summary)`。提交时按 `id` 重读备注；失败或长时间无确认时展示本次答案供用户复制，不自动重发。`choice` 为单选值、多选数组、`explain` 或 `custom`；`bulk` 只表示是否全部保留默认，不能用作授权。
 
 ## 接收答案
