@@ -12,6 +12,18 @@
 - **Model facts** (context window, output cap, price): models.dev, not memory. A reseller row is the upstream spec, not a promise it is enforced.
 - **Never rename a worktree's display name.** The `openchamber` tool's `work.name` action is forbidden in this project and this container, and so is any substitute (`git branch -m`, editing `branch.<name>.description`) done to change what a worktree shows as. A worktree's task name belongs to the user: when one needs renaming, say so in the reply and let the user change it.
 
+## Interaction: decisions as cards
+
+**Anything the user must decide goes to them as a card, not a numbered list.** Use the `decide` skill: it renders an interactive page through `openchamber_render` (recommended option preselected, note box, collapsible background) and returns a structured answer instead of prose.
+
+- **A decision → card.** Reporting, explaining, progress → plain text. Do not let a card become the packaging for a status update.
+- **Verify the card's facts before rendering it** — real paths, real APIs, real numbers. What cannot be verified becomes an internal TODO, not card background.
+- **Reversible and obvious? Do not ask.** Do it, then say so in one line.
+- **Cheap channel first only when nothing else is needed:** a bare yes/no (push? delete? merge?) may use the native `ui` controls; anything requiring context, comparison or a diff is a hand-written page. If the page fails to render, fall back to native controls — never retry the same page silently.
+- **Render once per decision.** Decide whether you will wait for the answer *before* rendering; never draw a page and then draw it again.
+- **A lost answer is worse than no question.** The page must always surface its payload when `openchamber.submit` is unavailable or rejects, so the user can paste it back.
+- Answers arrive as `{ answered: true, summary, data }`; `answered: false` means the user replied in chat instead — continue from chat, do not re-ask on a page.
+
 ## 项目、skill、文档、工具（列出部分常用的-并非全部）
 
 **项目**

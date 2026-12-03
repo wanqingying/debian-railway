@@ -1,0 +1,272 @@
+<!doctype html>
+<!--
+  decide — round skeleton. Fill QUESTIONS, keep the plumbing.
+  Render with openchamber_render({ html, awaitAnswer: true }).
+
+  Shapes:
+    { id, type:'single', title, body, options:[{choice,label,primary?}], detail }
+    { id, type:'multi',  title, body, options:[{choice,label,primary?}], detail }
+
+  Options with primary:true are selected by default (single: one, multi: any number).
+  The note box is always visible and always means a **note**. When it has text, a `作为答案` switch appears:
+  turning it on makes the text the answer (options dim, the box outlines), `choice` becomes `custom`.
+
+  Submit: { answers:[{id, choice, note}], bulk }
+    choice: an option value, or an array for multi; reserved values `explain` and `custom`.
+  Notes are read at submit time, never when an option was clicked.
+-->
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color: var(--foreground); font: inherit; }
+  body { margin: 0; background: transparent; }
+  .wrap { font-size: .9rem; line-height: 1.55; }
+  .hint { margin: 0 0 .65rem; color: var(--muted-foreground); font-size: .8rem; }
+  .top { display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .7rem;
+         font-size: .79rem; color: var(--muted-foreground); }
+  .top b { color: var(--foreground); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border);
+          border-radius: calc(var(--radius) + 2px); padding: .85rem .95rem; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 .3rem; font-size: .95rem; font-weight: 600; letter-spacing: .01em; }
+  .body { margin: 0 0 .6rem; font-size: .84rem; opacity: .78; }
+  .acts { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+  .btn { font: inherit; font-size: .81rem; padding: .34rem .66rem; cursor: pointer; border-radius: 6px;
+         border: 1px solid var(--border); background: transparent; color: var(--foreground);
+         transition: background .12s, border-color .12s; }
+  .btn:hover:not([aria-pressed="true"]) { border-color: var(--muted-foreground); }
+  .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground);
+                              border-color: var(--primary); }
+  .btn.dim { opacity: .35; }
+  .rec { font-size: .64rem; letter-spacing: .03em; color: var(--muted-foreground); margin-left: .4rem; }
+  .btn[aria-pressed="true"] .rec { color: inherit; opacity: .7; }
+  .noterow { display: flex; gap: .5rem; align-items: center; margin-top: .7rem; padding-top: .6rem;
+             border-top: 1px solid var(--border); }
+  .note { flex: 1; min-width: 0; box-sizing: border-box; padding: .34rem .5rem; font: inherit;
+          font-size: .8rem; color: var(--foreground); background: var(--code-background);
+          border: 1px solid var(--border); border-radius: 6px; }
+  .note::placeholder { color: var(--muted-foreground); }
+  .note:focus { outline: none; border-color: var(--muted-foreground); }
+  .note.answer { border-color: var(--primary); }
+  .sw { display: none; align-items: center; gap: .35rem; font-size: .73rem; cursor: pointer;
+        color: var(--muted-foreground); white-space: nowrap; user-select: none; }
+  .sw.show { display: inline-flex; }
+  .sw input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .sw .track { position: relative; width: 26px; height: 15px; border-radius: 999px;
+               background: var(--border); transition: background .15s; }
+  .sw .knob { position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%;
+              background: #fff; transition: left .15s; }
+  .sw input:checked + .track { background: var(--primary); }
+  .sw input:checked + .track .knob { left: 13px; }
+  .sw input:focus-visible + .track { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .sw.on { color: var(--foreground); }
+  details { margin-top: .55rem; }
+  summary { cursor: pointer; color: var(--muted-foreground); font-size: .76rem; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸ "; display: inline-block; }
+  details[open] summary::before { content: "▾ "; }
+  .detail { margin-top: .45rem; padding-left: .7rem; border-left: 2px solid var(--border);
+            font-size: .79rem; color: var(--muted-foreground); line-height: 1.6; }
+  .detail b { color: var(--foreground); font-weight: 600; }
+  .foot { display: flex; gap: .7rem; align-items: center; margin-top: .8rem; flex-wrap: wrap; }
+  .muted { color: var(--muted-foreground); font-size: .78rem; }
+  .out { margin: 0; padding: .6rem .7rem; background: var(--code-background); border: 1px solid var(--border);
+         border-radius: var(--radius); font-size: .76rem; white-space: pre-wrap; word-break: break-all;
+         user-select: all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="hint">默认按推荐，只改不同意的。输入框是备注；要让这段文字当答案，打开右侧「作为答案」。</p>
+  <div class="top"><span>已改动 <b id="n">0</b>/<span id="m">0</span></span><span class="muted" id="st"></span></div>
+  <div id="cards"></div>
+  <div class="foot"><button id="send" class="btn primary" type="button">提交</button><span class="muted" id="pend"></span></div>
+</div>
+<script>
+// ---------- fill this ----------
+const QUESTIONS = [
+  {
+    id: "q1", type: "single",
+    title: "Q1 · <问题标题，用对方的说法>",
+    body: "一两行说清现在卡在哪，不写背景。",
+    options: [
+      { choice: "rec", label: "同意 · <推荐做法>", primary: true },
+      { choice: "alt", label: "不同意 · <具体替代方案>" }
+    ],
+    detail: "<b>是什么</b>：…<br><b>差在哪</b>：…<br><b>选错会怎样</b>：…"
+  },
+  {
+    id: "q2", type: "multi",
+    title: "Q2 · <批量取舍：这批保留哪几个>",
+    body: "多选：勾上的是保留，全不勾等于全部不要。",
+    options: [
+      { choice: "a", label: "A", primary: true },
+      { choice: "b", label: "B", primary: true },
+      { choice: "c", label: "C" }
+    ],
+    detail: "<b>是什么</b>：…<br><b>差在哪</b>：…<br><b>选错会怎样</b>：…"
+  }
+];
+
+// ---------- plumbing ----------
+const EXPLAIN = { choice: "__explain__", label: "解释一下" };
+const NOTE_IDLE = "备注（可选）";
+const A = {}, cards = document.getElementById("cards"), send = document.getElementById("send");
+const nEl = document.getElementById("n"), mEl = document.getElementById("m");
+const stEl = document.getElementById("st"), pendEl = document.getElementById("pend");
+let done = false;
+
+// 卡片状态按 id 索引；id 重复会静默串卡，开发期先喊一声
+(() => {
+  const seen = new Set();
+  QUESTIONS.forEach(q => {
+    if (seen.has(q.id)) console.warn("[decide] duplicate question id:", q.id);
+    seen.add(q.id);
+  });
+})();
+
+const def = q => q.type === "multi"
+  ? q.options.filter(o => o.primary).map(o => o.choice)
+  : (q.options.find(o => o.primary) || q.options[0]).choice;
+const same = (x, y) => Array.isArray(x)
+  ? x.length === y.length && x.every(v => y.includes(v))
+  : x === y;
+
+function refresh() {
+  let changed = 0, explains = 0, customs = 0;
+  QUESTIONS.forEach(q => {
+    const a = A[q.id];
+    if (a.explain) explains++;
+    else if (a.asAnswer || !same(a.value, a.def)) changed++;
+    if (a.asAnswer && !a.note.trim()) customs++;
+  });
+  nEl.textContent = changed;
+  mEl.textContent = QUESTIONS.length;
+  stEl.textContent = customs ? "「作为答案」还没写内容"
+    : explains ? `其中 ${explains} 张要解释，提交后我先讲清楚再重问`
+    : changed ? "已改动，其余按推荐" : "全部按推荐";
+  send.disabled = done || customs > 0;
+  pendEl.textContent = customs ? `还有 ${customs} 张卡需要你写下答案` : "";
+}
+
+function makeCard(q) {
+  const el = document.createElement("section");
+  el.className = "card";
+  el.innerHTML = '<h3></h3><p class="body"></p><div class="acts"></div>' +
+    '<div class="noterow"><input class="note" placeholder="' + NOTE_IDLE + '">' +
+    '<label class="sw"><input type="checkbox"><span class="track"><span class="knob"></span></span>' +
+    '<span class="lbl">作为答案</span></label></div>' +
+    '<details><summary>背景信息</summary><div class="detail"></div></details>';
+  el.querySelector("h3").textContent = q.title;
+  el.querySelector(".body").textContent = q.body;
+  el.querySelector(".detail").innerHTML = q.detail || "";
+  const acts = el.querySelector(".acts"), note = el.querySelector(".note");
+  const asAns = el.querySelector(".sw"), swBox = asAns.querySelector("input");
+  const a = A[q.id] = {
+    value: def(q), def: def(q), note: "", asAnswer: false, explain: false, el,
+  };
+
+  const paint = () => {
+    acts.querySelectorAll("button").forEach(b => {
+      const c = b.dataset.c;
+      const on = c === EXPLAIN.choice ? a.explain
+        : a.explain || a.asAnswer ? false
+        : Array.isArray(a.value) ? a.value.includes(c) : a.value === c;
+      b.setAttribute("aria-pressed", String(on));
+      b.classList.toggle("dim", c !== EXPLAIN.choice && (a.explain || a.asAnswer));
+    });
+    asAns.classList.toggle("show", a.note.trim().length > 0);
+    asAns.classList.toggle("on", a.asAnswer);
+    swBox.checked = a.asAnswer;
+    note.classList.toggle("answer", a.asAnswer);
+  };
+
+  q.options.concat([EXPLAIN]).forEach(o => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.c = o.choice;
+    b.className = "btn";
+    b.innerHTML = o.label + (o.primary ? '<span class="rec">推荐</span>' : "");
+    b.onclick = () => {
+      if (o === EXPLAIN) {
+        a.explain = true; a.asAnswer = false;
+      } else {
+        a.explain = false; a.asAnswer = false;
+        if (q.type === "multi") {
+          a.value = a.value.includes(o.choice)
+            ? a.value.filter(x => x !== o.choice)
+            : a.value.concat(o.choice);
+        } else a.value = o.choice;
+      }
+      paint(); refresh();
+    };
+    acts.appendChild(b);
+  });
+
+  note.addEventListener("input", () => {
+    a.note = note.value;
+    if (!a.note.trim()) a.asAnswer = false;   // 空文本不能当答案
+    paint(); refresh();
+  });
+  swBox.addEventListener("change", () => {
+    a.asAnswer = swBox.checked && a.note.trim().length > 0;
+    if (a.asAnswer) { a.explain = false; note.focus(); }
+    paint(); refresh();
+  });
+
+  paint();
+  cards.appendChild(el);
+}
+
+QUESTIONS.forEach(makeCard);
+refresh();
+
+send.onclick = () => {
+  if (done) return;
+  const answers = QUESTIONS.map(q => {
+    const a = A[q.id];
+    a.note = a.el.querySelector(".note").value.trim();     // 提交时重读
+    if (a.explain) return { id: q.id, choice: "explain", note: a.note };
+    if (a.asAnswer) return { id: q.id, choice: "custom", note: a.note };
+    return { id: q.id, choice: a.value, note: a.note };
+  });
+  if (answers.some(x => x.choice === "custom" && !x.note)) { refresh(); return; }
+  done = true; send.disabled = true;
+  const changed = QUESTIONS.filter(q => {
+    const a = A[q.id];
+    return !a.explain && (a.asAnswer || !same(a.value, a.def));
+  }).length;
+  const explains = QUESTIONS.filter(q => A[q.id].explain).length;
+  const payload = { answers, bulk: changed === 0 && explains === 0 };
+  const summary = `${answers.length} 个决策：${answers.length - changed - explains} 个按推荐，${changed} 个改动` +
+    (explains ? `，${explains} 个要解释` : "");
+  // 唯一回传通道是 openchamber.submit。失败必须看得见：把 payload 摊在页面上。
+  try {
+    if (!window.openchamber || typeof openchamber.submit !== "function") throw new Error("submit 不可用");
+    Promise.resolve(openchamber.submit(payload, summary)).catch(e => showPayload(payload, summary, e));
+  } catch (e) {
+    showPayload(payload, summary, e);
+  }
+};
+
+function showPayload(payload, summary, err) {
+  document.getElementById("pend").textContent = "";
+  let box = document.getElementById("fallback");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "fallback";
+    box.className = "card";
+    box.style.marginTop = "12px";
+    box.innerHTML = '<p class="body" style="margin:0 0 .5rem">自动回传没成功' +
+      (err ? "（" + String(err.message || err) + "）" : "") +
+      "：把下面这段复制给我，答案不会丢。</p><pre class=out></pre>";
+    document.querySelector(".wrap").appendChild(box);
+  }
+  box.querySelector(".out").textContent = JSON.stringify(payload, null, 1);
+  send.textContent = "已生成答案，见下方";
+  send.disabled = true;
+}
+</script>
+</body>
+</html>
