@@ -44,7 +44,9 @@ The session is done when the frontier is empty: every branch of the design tree 
 
 This skill decides **what** to ask (the frontier); the **`decide`** skill decides **how** to ask — which
 carrier, what goes in `背景信息`, and how an answer comes back. Load `decide` before rendering, put the whole
-frontier into one round, and read answers by its contract rather than by a format of your own.
+frontier into one round, and read answers by its contract rather than by a format of your own. Use its HTML
+round for this: native cards have no note field and no background, so a condition like 「只在 assistant 建，
+但路径我指定」 has nowhere to go but the chat.
 
 - `explain` back → answer in the conversation in at most five lines (这是什么 / 分歧在哪 / 各选会怎样 /
   我建议哪个), then re-ask that card next round with the sharpening folded into its background.
