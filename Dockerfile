@@ -286,6 +286,19 @@ WORKDIR /workspace
 COPY scripts/ /scripts/
 RUN chmod +x /scripts/*.sh
 
+# ---- OpenChamber prompt patch (decide interaction layer) ----
+# OpenChamber hard-codes "a choice that sets the direction of the work ... always native ui".
+# Here the agent should follow the `decide` skill instead, which picks the carrier itself.
+# The script only rewrites three prompt strings; when upstream rewords them it SKIPS with a
+# loud [decide-patch] warning and exits non-zero — the image and the UI still work, the
+# carrier policy just falls back to upstream. install-tools.sh re-runs it every boot because
+# /usr/local (npm global) is wiped on redeploy.
+RUN node /scripts/patch-openchamber-decide.cjs "$(npm root -g)/@openchamber/web"; \
+    rc=$?; \
+    if [ "$rc" -ne 0 ]; then \
+      echo "WARN: OpenChamber decide patch not fully applied (rc=$rc); carrier falls back to upstream default"; \
+    fi
+
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

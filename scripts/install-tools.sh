@@ -187,6 +187,15 @@ fi
 # so this is the line that says which pair this boot is really running).
 log "resolved: openchamber $(openchamber --version 2>/dev/null || echo 'n/a') · opencode $(opencode --version 2>/dev/null || echo 'n/a')"
 
+# OpenChamber prompt patch: hand the "discussion/decision" carrier choice to the `decide`
+# skill instead of OpenChamber's built-in "direction of work → always native ui". Must run
+# after the install above and before entrypoint.sh starts the UI. Upstream reword → the
+# script skips that spot with a [decide-patch] warning and we keep going (never fatal).
+if [ -f /scripts/patch-openchamber-decide.cjs ] && command -v openchamber >/dev/null 2>&1; then
+  node /scripts/patch-openchamber-decide.cjs "$(npm root -g)/@openchamber/web" \
+    || log "warning: OpenChamber decide patch not fully applied (see [decide-patch] above)"
+fi
+
 # ── CodeGraph ─────────────────────────────────────────────────────────────────
 # Baked into the image at a **pinned** version (Dockerfile: `@colbymchenry/codegraph@1.6.2`,
 # BD-002). The boot no longer upgrades it: CODEGRAPH_UPGRADE defaults to 0.
