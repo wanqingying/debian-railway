@@ -258,7 +258,7 @@ refresh();
   });
   if (!matched) return;
   refresh();
-  freeze("已提交，页面已锁定");
+  freeze("页面已锁定");
   send.textContent = "已提交";
 })();
 
@@ -291,7 +291,7 @@ send.onclick = async () => {
     await window.openchamber.submit(payload, summary);
     document.getElementById("fallback")?.remove();
     send.textContent = "已提交";
-    pendEl.textContent = "已提交，页面已锁定";
+    pendEl.textContent = "页面已锁定，可在聊天里补充条件";
   } catch {
     showPayload(payload, "自动回传没成功");
   } finally {

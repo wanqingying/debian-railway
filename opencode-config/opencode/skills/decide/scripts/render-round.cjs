@@ -55,8 +55,13 @@ function renderRound(questions) {
 }
 
 if (require.main === module) {
+  const file = process.argv[2];
+  if (!file) {
+    console.error('用法: node render-round.cjs <questions.json>（不支持从标准输入读取，会看起来像卡住）');
+    process.exit(2);
+  }
   try {
-    process.stdout.write(renderRound(JSON.parse(readFileSync(process.argv[2] || 0, 'utf8'))));
+    process.stdout.write(renderRound(JSON.parse(readFileSync(file, 'utf8'))));
   } catch (error) {
     console.error(`decide: ${error.message}`);
     process.exitCode = 1;
