@@ -229,11 +229,38 @@ function makeCard(q) {
   });
 
   paint();
+  a.paint = paint;
   cards.appendChild(el);
 }
 
 QUESTIONS.forEach(makeCard);
 refresh();
+
+// 页面被重新挂载（重新渲染、切走再切回）时，脚本从头执行，内存里的冻结状态会丢。
+// 宿主会把提交过的 data 放回 window.openchamber.answer：用它恢复每题的选择并直接冻结，
+// 否则回传过的页面看起来又能改，而且会显示成「全部按推荐」。
+(function restoreAnswered() {
+  const ans = window.openchamber && window.openchamber.answer;
+  const list = Array.isArray(ans) ? ans : ans && Array.isArray(ans.answers) ? ans.answers : null;
+  if (!list || !list.length) return;
+  let matched = 0;
+  list.forEach(x => {
+    const a = x && A[x.id];
+    if (!a) return;
+    matched++;
+    const note = a.el.querySelector(".note");
+    if (typeof x.note === "string") { note.value = x.note; a.note = x.note; }
+    if (x.choice === "explain") a.explain = true;
+    else if (x.choice === "custom") a.asAnswer = note.value.trim().length > 0;
+    else if (Array.isArray(x.choice)) a.value = x.choice.slice();
+    else if (typeof x.choice === "string" && x.choice !== EXPLAIN.choice) a.value = x.choice;
+    a.paint();
+  });
+  if (!matched) return;
+  refresh();
+  freeze("已提交，页面已锁定");
+  send.textContent = "已提交";
+})();
 
 send.onclick = async () => {
   if (done || send.disabled) return;
