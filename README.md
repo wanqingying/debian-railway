@@ -42,7 +42,7 @@ Railway 一个 service 默认只暴露一个公开端口（给 SSH）。要访�
 | OpenCode      | `@opencode/cli` | `2.4.3` |
 | magic-context | `@cortexkit/opencode-magic-context` | `0.49.93` |
 
-BD-005 起不再使用自维护的 OpenChamber 构建（BD-006 沿用官方 2.8.0）。侧栏 worktree 分组与 UI Blocks 提示词均采用上游行为；Dockerfile 和启动补装直接安装同一个官方 npm 版本。
+BD-005 起不再使用自维护的 OpenChamber 构建（BD-006 沿用官方 2.8.0）。侧栏 worktree 分组采用上游行为；UI Blocks 的「工作方向用哪种交互」提示词由 BD-006 r1 的一处构建期补丁（`scripts/patch-openchamber-decide.cjs`）改为跟随 `decide` skill 选载体，其余提示词不动。Dockerfile 和启动补装直接安装同一个官方 npm 版本。
 
 几点须知：
 
