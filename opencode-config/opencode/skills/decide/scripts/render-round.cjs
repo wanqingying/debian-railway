@@ -21,6 +21,7 @@ function renderRound(questions) {
     if (q.detail !== undefined && typeof q.detail !== 'string') fail('detail 必须是字符串');
     if (q.requireExplicit !== undefined && typeof q.requireExplicit !== 'boolean') fail('requireExplicit 必须是布尔值');
     if (q.requireExplicit && q.type !== 'single') fail('明确确认卡只支持单选');
+    if (q.allowEmptyDefault !== undefined && typeof q.allowEmptyDefault !== 'boolean') fail('allowEmptyDefault 必须是布尔值');
     if (!Array.isArray(q.options) || q.options.length < 2) fail('至少需要两个选项');
     const choices = new Set();
     let primaryCount = 0;
@@ -32,6 +33,12 @@ function renderRound(questions) {
       if (o.primary) primaryCount++;
     }
     if (q.type === 'single' && primaryCount > 1) fail('单选最多一个推荐项');
+    if (q.type === 'single' && primaryCount === 0 && !q.requireExplicit) {
+      fail('单选需要一个 primary（默认选中项），否则请设 requireExplicit: true 不预选');
+    }
+    if (q.type === 'multi' && primaryCount === 0 && q.allowEmptyDefault !== true) {
+      fail('多选默认全不勾＝全部不要；请标出默认保留项，或显式设 allowEmptyDefault: true');
+    }
   }
 
   const template = readFileSync(join(__dirname, '../assets/round.html'), 'utf8');

@@ -5,9 +5,12 @@
 
   Shapes:
     { id, type:'single', title, body, options:[{choice,label,primary?}], detail, requireExplicit? }
-    { id, type:'multi',  title, body, options:[{choice,label,primary?}], detail }
+    { id, type:'multi',  title, body, options:[{choice,label,primary?}], detail, allowEmptyDefault? }
 
   Options with primary:true are selected by default, except when requireExplicit is true.
+  A single card needs exactly one primary (or requireExplicit). A multi card needs at least one
+  primary unless allowEmptyDefault:true — otherwise an unmarked batch decision would default to
+  "reject everything".
   The note box is always visible and always means a **note**. When it has text, a `作为答案` switch appears:
   turning it on makes the text the answer (options dim, the box outlines), `choice` becomes `custom`.
 
