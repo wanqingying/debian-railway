@@ -70,8 +70,7 @@ type SystemSnapshot = Record<string, unknown>;
 
 // Every listed tool is treated the same: presence is a free PATH scan, and a
 // present tool gets one `--version` process so its version is reported.
-// `label` renames the entry when the binary differs from the tool people know it
-// by (e.g. the KasmVNC X server lives in `Xvnc`).
+// `label` renames the entry when the binary differs from the tool people know it by.
 const TOOL_PROBES: ToolProbe[] = [
   { name: 'git', args: ['--version'] },
   { name: 'node', args: ['--version'] },
@@ -99,8 +98,6 @@ const TOOL_PROBES: ToolProbe[] = [
   { name: 'pdftotext', args: ['-v'] },
   { name: 'tini', args: ['--version'] },
   { name: 'ttyd', args: ['--version'] },
-  { name: 'chromium', args: ['--version'] },
-  { name: 'Xvnc', args: ['-version'], label: 'kasmvnc' },
   { name: 'playwright-cli', args: ['--version'] },
   { name: 'opencli', args: ['--version'] },
 ];

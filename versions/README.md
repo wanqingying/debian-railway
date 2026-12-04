@@ -63,15 +63,15 @@
 | --- | --- | --- | --- | --- |
 | OpenCode（agent 本体） | `@opencode/cli` | `2.4.2` | `Dockerfile` 的 `npm i -g …@opencode/cli@<v>` + `scripts/install-tools.sh` 的 `OPENCODE_VERSION` | L0 |
 | OpenChamber（Web UI / 托管 opencode） | `@openchamber/web` | `2.8.0` | `Dockerfile` 的 npm pin + `scripts/install-tools.sh` 的 `OPENCHAMBER_VERSION` | L0 |
-| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.85` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
-| codegraph（代码索引 MCP） | `@colbymchenry/codegraph` | `1.6.4` | `Dockerfile` 的 `@colbymchenry/codegraph@<v>` + `scripts/install-tools.sh` 的 `CODEGRAPH_VERSION` | L1 |
+| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.93` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
+| codegraph（代码索引 MCP） | `@colbymchenry/codegraph` | `1.6.7` | `Dockerfile` 的 `@colbymchenry/codegraph@<v>` + `scripts/install-tools.sh` 的 `CODEGRAPH_VERSION` | L1 |
 | Playwright（CLI + library） | `playwright` / `playwright-core` | `1.65.1` | `Dockerfile` + `package.json` / `package-lock.json`；接管入口 `scripts/pw` | L1 |
+| 无头浏览器（Chrome for Testing） | playwright 自带构建 | 随 `playwright@1.65.1`（Chrome 159） | `Dockerfile` 的 `playwright install --no-shell chromium` + `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` | L1 |
 | pnpm | corepack | `12.23.0` | `Dockerfile` + `scripts/install-tools.sh` 的 `corepack prepare pnpm@<v>` | L1 |
 | Python / uv | apt + uv installer | Python `3.12.x` / uv 取 latest | `scripts/install-tools.sh` | L1 |
 | Node.js | NodeSource `setup_24.x` | `24.x`（构建时最新 minor） | `Dockerfile` | L2 |
 | Debian 基础镜像 | `debian:bookworm-slim` | 按 digest 钉住（`@sha256:e67eeead…`） | `Dockerfile` `FROM` | L2 |
 | ttyd | GitHub release 二进制 | `1.7.3` | `Dockerfile` | L2 |
-| KasmVNC | GitHub release `.deb` | `1.5.2` | `Dockerfile` 的 `KASMVNC_VERSION` 和双架构校验和 + `scripts/install-tools.sh` 的 `KASMVNC_VERSION` | L2 |
 | Doppler / Railway CLI / gh / neon | 各家 npm / apt | 启动时 latest | `scripts/install-tools.sh` | L2 |
 
 **不锁的东西**（不要试图钉住）：模型 ID 与模型行为、`opencode-config/opencode/AGENTS.md` 里的提示词约定、各项目自己的依赖、QConfig 之类的远端配置。
@@ -225,7 +225,7 @@ ls -d ~/.cache/opencode/npm/@cortexkit/opencode-magic-context@*/ 2>/dev/null
 - [ ] 会话库持久化：重启容器后历史仍在
 - [ ] magic-context：`/ctx-status` 正常；发一张图片不炸会话；子会话能正常开、能继续
 - [ ] codegraph MCP：`codegraph status` 可用
-- [ ] 终端 / 浏览器（KasmVNC）可用
+- [ ] 终端可用；无头浏览器 `curl -s 127.0.0.1:9222/json/version` 有 `Browser`，`pw tab-list` 可用（`docs/browser-self-check.md`）
 
 ---
 

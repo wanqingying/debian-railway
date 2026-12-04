@@ -26,19 +26,19 @@ export WORKTREE_ROOT="${WORKTREE_ROOT:-/workspace/worktrees}"
 mkdir -p "$WORKTREE_ROOT"
 ln -sfn /scripts/worktree.sh /usr/local/bin/wt
 
-# `pw` (scripts/pw) — Playwright CLI pinned onto the in-container KasmVNC browser:
-# it attaches over CDP (idempotently) instead of launching, so an agent drives the
-# SAME signed-in session a human just logged into. `playwright cli open` is avoided
-# on purpose: it honours ~/.playwright/cli.config.json's cdpEndpoint but navigates the
-# user's current tab away (measured 2026-10-29 on playwright 1.64.1).
+# `pw` (scripts/pw) — Playwright CLI pinned onto the container's headless Chrome:
+# it attaches over CDP (idempotently) instead of launching its own browser, so every
+# call lands on the SAME signed-in profile. `playwright cli open` is avoided on purpose:
+# it honours ~/.playwright/cli.config.json's cdpEndpoint but navigates the current tab
+# away (measured 2026-10-29 on playwright 1.64.1).
 if [ -f /scripts/pw ]; then
     chmod +x /scripts/pw 2>/dev/null || true
     ln -sfn /scripts/pw /usr/local/bin/pw
 fi
 
 # `xdg-open` — route "the CLI wants to open a browser" (railway login, gh auth login --web)
-# to the in-container KasmVNC Chromium via CDP instead of a no-op. Debian's xdg-open would
-# try x-www-browser and never reach the VNC session; /usr/local/bin wins on PATH.
+# to the container's headless Chrome via CDP instead of a no-op. Debian's xdg-open would try
+# x-www-browser and never reach that browser; /usr/local/bin wins on PATH.
 if [ -f /scripts/xdg-open ]; then
     chmod +x /scripts/xdg-open 2>/dev/null || true
     ln -sfn /scripts/xdg-open /usr/local/bin/xdg-open
@@ -396,13 +396,13 @@ if command -v openchamber >/dev/null 2>&1; then
         || echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"
 fi
 
-# ---- Interactive browser (KasmVNC): a real Chromium on a virtual display ----
+# ---- Headless browser (Chrome for Testing, CDP only) ----
 # Optional; opt out with BROWSER_ENABLE=0. Started AFTER OpenChamber so the browser can never
 # compete with it for the boot window, and it starts no opencode process of its own — OpenChamber
-# stays the sole opencode owner. The browser keeps a DevTools endpoint on loopback (CDP) for the
-# agent and an HTML5 VNC view for manual sign-in (QR/CAPTCHA/2FA); its profile lives on the
-# volume so sign-ins survive a redeploy. Non-fatal: a failure here must not stop the container.
-# See docs/interactive-browser.md.
+# stays the sole opencode owner. No X server and no VNC: the agent drives it over loopback CDP,
+# and a human step (QR/CAPTCHA/2FA) is answered with a screenshot or a tunnelled DevTools
+# frontend. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
+# failure here must not stop the container. See docs/interactive-browser.md.
 if [ "${BROWSER_ENABLE:-1}" != 0 ] && [ -x /scripts/start-browser.sh ]; then
     /scripts/start-browser.sh || echo "[entrypoint] warning: interactive browser failed to start (continuing)"
 fi

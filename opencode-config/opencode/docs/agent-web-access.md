@@ -13,7 +13,7 @@ install runbook: nothing here is baked into the image. The browser itself is doc
 | Strength | turnkey commands, stable output shapes, YAML/JSON "for agents", built-in `read`/comment trees | full control: any pagination, any field, any site, deterministic flows |
 | Weakness | you inherit each adapter's gaps (see §3) | you own the logic forever |
 
-Both can drive **the same logged-in browser** (the KasmVNC Chromium), so the login is shared:
+Both can drive **the same logged-in browser** (the headless Chrome on `127.0.0.1:9222`), so the login is shared:
 - Playwright attaches over CDP directly.
 - **OpenCLI attaches over CDP too** — see §1. No extension, no daemon, no tunnel.
 
