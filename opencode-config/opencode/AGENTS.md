@@ -17,6 +17,7 @@
 Use `decide` when the user wants to talk through a concrete option, preference, or trade-off, or needs to decide or approve an action. A discussion card can gather views before a decision is ready; a choice made in discussion does not authorise implementation.
 
 Use text for open-ended exploration until a concrete question emerges, and for explanations, reports, progress, or when the user requests text. Handle obvious, reversible details yourself. The skill defines the channel and answer handling.
+
 - Answers arrive as `{ answered: true, summary, data }`; `answered: false` means the user replied in chat instead — continue from chat, do not re-ask on a page.
 
 ## 项目、skill、文档、工具（列出部分常用的-并非全部）
@@ -47,6 +48,7 @@ Use text for open-ended exploration until a concrete question emerges, and for e
 
 | 你在做什么 | 先读 |
 |---|---|
+| 容器的启动顺序、服务、文件用途（本机实现细节） | `internals.md` |
 | 写/改提示词、skill、工具描述、`AGENTS.md` | `prompt-skill-tool-design.md` |
 | 调研 / 选型 / 技术对比（项目内） | `docs/research/` 存档（`<主题>-<日期>.md`）——先查有没有旧结论，别重复调研 |
 | 跑 railway CLI | `railway-cli.md`——查过再下命令，别猜参数 |

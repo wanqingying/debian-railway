@@ -57,6 +57,20 @@ if [ -e "$HOME/.config/openchamber" ] && [ ! -L "$HOME/.config/openchamber" ]; t
 fi
 ln -sfn "$OPENCHAMBER_DATA_DIR" "$HOME/.config/openchamber"
 
+# The Railway CLI keeps its OAuth login in ~/.railway, and /root is rebuilt on
+# every redeploy -- so `railway login` had to be repeated after each restart
+# (measured 2026-12-04: `railway up` worked, the next boot answered
+# "Unauthorized"). Put the directory on the volume instead. A real directory
+# left by the image or an earlier run is folded in first (no-clobber, the
+# volume wins) so `ln` cannot nest the link inside it.
+RAILWAY_HOME="$XDG_CONFIG_HOME/railway"
+mkdir -p "$RAILWAY_HOME"
+if [ -e "$HOME/.railway" ] && [ ! -L "$HOME/.railway" ]; then
+    cp -an "$HOME/.railway/." "$RAILWAY_HOME/" 2>/dev/null || true
+    rm -rf "$HOME/.railway"
+fi
+ln -sfn "$RAILWAY_HOME" "$HOME/.railway"
+
 # lark-cli (Feishu/Lark) keeps its app credentials, DPoP key and user tokens in
 # two hardcoded paths under $HOME — ~/.lark-cli (config.json) and
 # ~/.local/share/lark-cli (credentials + update state). It honours neither
