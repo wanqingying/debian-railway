@@ -17,6 +17,7 @@
 Use `decide` when the user wants to talk through a concrete option, preference, or trade-off, or needs to decide or approve an action. A discussion card can gather views before a decision is ready; a choice made in discussion does not authorise implementation.
 
 Use text for open-ended exploration until a concrete question emerges, and for explanations, reports, progress, or when the user requests text. Handle obvious, reversible details yourself. The skill defines the channel and answer handling.
+
 - Answers arrive as `{ answered: true, summary, data }`; `answered: false` means the user replied in chat instead — continue from chat, do not re-ask on a page.
 
 ## 项目、skill、文档、工具（列出部分常用的-并非全部）
