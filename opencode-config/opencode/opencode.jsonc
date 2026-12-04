@@ -904,7 +904,11 @@
       },
       "posthog": {
         "type": "remote",
-        "url": "https://mcp.posthog.com/mcp?readonly=true&mode=cli&project_id=722617"
+        "url": "https://mcp.posthog.com/mcp?readonly=true&mode=cli&project_id=722617",
+        "oauth": {
+          "callback_port": 34569,
+          "redirect_uri": "https://debian-dev-production.up.railway.app/api/mcp/oauth/posthog/callback"
+        }
       },
       // Hosted MCP servers. Railway requires OAuth (a project token is not
       // accepted by the server), so it holds no credential here: creds live in
@@ -921,6 +925,29 @@
         "oauth": false,
         "headers": {
           "Authorization": "Bearer {env:VERCEL_TOKEN}"
+        }
+      },
+      // Official LangSmith Remote MCP (runs, traces, threads, prompts,
+      // datasets, experiments, billing). API-key auth avoids the interactive
+      // OAuth flow; the key lives in secrets/langsmith-api-key, not here.
+      // Most tools want workspace_id = the Joops AI workspace UUID.
+      "langsmith": {
+        "type": "remote",
+        "url": "https://api.smith.langchain.com/mcp",
+        "oauth": false,
+        "headers": {
+          "X-Api-Key": "{file:/workspace/.opencode/config/opencode/secrets/langsmith-api-key}"
+        }
+      },
+      // Official Neon MCP (SQL, schema, branches, consumption, logs). Read-only
+      // endpoint: no write tools are exposed. Project/branch are chosen per call
+      // and the default branch is production, so reads must stay read-only.
+      "neon": {
+        "type": "remote",
+        "url": "https://mcp.neon.tech/mcp?readonly=true",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:/workspace/.opencode/config/opencode/secrets/neon-api-key}"
         }
       }
     }

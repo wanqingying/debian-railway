@@ -58,9 +58,11 @@
   - **`opencode.jsonc` uses the v2 config shape**: `providers` (`package`/`settings.baseURL`/`modelID`/`capabilities`), `permissions`, `plugins`, `update`, `mcp.servers`, and title/summary models under `agents` (migrated 2026-10-26 from the deprecated v1 keys, which OpenCode 2 still *accepts* but no longer documents). Whatever shape is used, the file must stay free of retired v1 keys: one `configuration normalization diagnostic` (`kind=unsupported`) is emitted per retired key on **every** config/provider/model resolution. Carrying the v1-only fields (`provider.commandcode.models.*.release_date`/`reasoning`/`attachment` × 24 models, top-level `server`, `compaction.prune`) made the idle server log ~750 lines/s (~35 MB / 3 min) and hold both opencode processes at ~40%/~16% CPU. Those were removed 2026-09-24 and the provider still activates (verified). Re-add nothing retired.
   - **Only the v2 discovery paths exist** (verified against 2.1.4 by loading a probe file in each place): `$XDG_CONFIG_HOME/opencode/{skills,plugins,agents,commands}/` are read; **`tools/` is not** — a custom tool must be a plugin calling `ctx.tool.transform`, and the plugin SDK (`@opencode/plugin`) is supplied by the host, so a local plugin needs no `node_modules`. `tui.jsonc` is likewise dead (v2 reads `cli.json`). Files whose plugins are not in `plugins` (`dcp.jsonc`, `smart-voice-notify.jsonc`) and the v1 `tools/` tree were removed 2026-10-26 — `entrypoint.sh` prunes them from the volume, because the bootstrap copy never deletes.
   - **Hosted MCP servers** (added 2026-12-02): `mcp.servers` carries `railway`
-    (`https://mcp.railway.com`, 114 tools) and `vercel` (`https://mcp.vercel.com`, ~750 tools)
-    beside `codegraph` and `posthog`. Code Mode groups each under `tools.railway.*` /
-    `tools.vercel.*`, so the prefix pays one line per server, not one schema per tool.
+    (`https://mcp.railway.com`, 114 tools), `vercel` (`https://mcp.vercel.com`, ~750 tools),
+    `langsmith` (`https://api.smith.langchain.com/mcp`, 109 tools), `neon`
+    (`https://mcp.neon.tech/mcp?readonly=true`, 60 tools) and `posthog` beside the local
+    `codegraph`. Code Mode groups each under `tools.<server>.*`, so the prefix pays one line per
+    server, not one schema per tool.
     **Railway rejects project tokens** — "the server requires a user identity for billing and
     audit trails" — so it is OAuth-only, and its credential lands in the `credential` table of
     `opencode.db` (`integration_id=mcp_<id>`, `type=oauth`, refresh token + expiry; the db is on
@@ -77,6 +79,16 @@
     reports `connected`; trust the API (or a real `whoami` call). **Vercel accepts the account
     token as a bearer**, so it sets `oauth: false` + `Authorization: Bearer {env:VERCEL_TOKEN}`,
     never prompts, and is dead without that variable (a Railway service variable, not a repo file).
+    **LangSmith and Neon authenticate from files on the volume**
+    (`{file:$XDG_CONFIG_HOME/opencode/secrets/{langsmith,neon}-api-key}`, mode 600, never in the
+    repo or the image): LangSmith sends `X-Api-Key` and requires the workspace **UUID** on nearly
+    every tool (`bc547cb0-7658-4042-9cc6-aafa38588871` for Joops AI — the organization ID is
+    refused), Neon sends `Authorization: Bearer` against the read-only endpoint, whose tools cannot
+    write by design. The bootstrap copy overwrites files but never deletes, so `secrets/` survives
+    a redeploy; a **fresh** volume has neither file and both servers then fail to connect, which is
+    the same fresh-volume gap `VERCEL_TOKEN` has. `posthog` carries its own `oauth` block (fixed
+    `callback_port` 34569 plus a `redirect_uri` on the public domain): commit it with the server or
+    the next redeploy drops the authorization config.
   - **`CLAUDE.md` is ignored**: OpenCode 2 reads project instructions from `AGENTS.md` only. `opencode-config/` therefore ships no `CLAUDE.md`, and adding one would have no effect.
   - **Session db generation matters**: v1 dbs have `message`/`part` tables, v2 has `session_message`/`session_inbox`. The v2 core can still read a v1 db, but **magic-context refuses it** (`expected v2, found v1; refusing generation-specific database access`), which interrupts every turn silently (the UI only says "OpenCode interrupted this reply"). `entrypoint.sh` detects this via `node:sqlite` table names and renames the file to `opencode.db.v1-backup-<timestamp>` (keeping only the newest), so v2 recreates a fresh db. Both the core and the plugin hardcode the `opencode.db` filename, and the plugin ignores `OPENCODE_DB`, so relocating the db is not an option.
   - **Why the plugin spec is exact.** Below 0.43.0, attaching an **image** on OpenCode 2 killed the session — every subsequent turn failed with `Failed to drain Session: Error: Schema validation failed` (stack frame `SessionModelRequest.prepare`), text-only prompts included (upstream cortexkit/magic-context#517). The underlying trap is that opencode **caches** the version it resolved for a plugin spec (`~/.cache/opencode/npm/<pkg>@<spec>/<timestamp>/`) and never re-resolves a tagged spec, so an `@latest` entry could sit on a stale build indefinitely (observed on the dev container: 0.42.6 still in place while 0.45.0 was published). An exact spec removes that class of drift; `entrypoint.sh` additionally prunes any cached build that is not the pinned one, so an older pin left on a long-running container cannot be served. To check what is actually running: `node -e 'console.log(require(process.argv[1]+"/package.json").version)' "$(ls -d ~/.cache/opencode/npm/@cortexkit/opencode-magic-context@0.49.93/*/node_modules/@cortexkit/opencode-magic-context | head -1)"`.
