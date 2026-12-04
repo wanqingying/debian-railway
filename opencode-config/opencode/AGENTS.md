@@ -48,6 +48,7 @@ Use text for open-ended exploration until a concrete question emerges, and for e
 
 | 你在做什么 | 先读 |
 |---|---|
+| 容器的启动顺序、服务、文件用途（本机实现细节） | `internals.md` |
 | 写/改提示词、skill、工具描述、`AGENTS.md` | `prompt-skill-tool-design.md` |
 | 调研 / 选型 / 技术对比（项目内） | `docs/research/` 存档（`<主题>-<日期>.md`）——先查有没有旧结论，别重复调研 |
 | 跑 railway CLI | `railway-cli.md`——查过再下命令，别猜参数 |
