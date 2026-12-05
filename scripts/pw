@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# pw —— 把 Playwright CLI 固定接到容器里那个「人正在用」的浏览器上。
+# pw —— 把 Playwright CLI 固定接到容器里那个常驻的无头 Chrome 上（CDP，不另起浏览器）。
 #
 # 为什么需要这层包装（2026-10-29 实测 playwright 1.64.1）：
 #   · `playwright cli attach` 必须显式给 --cdp，**不读** ~/.playwright/cli.config.json；
@@ -39,7 +39,7 @@ esac
 if ! playwright cli -s="$SESS" tab-list >/dev/null 2>&1; then
   if ! playwright cli -s="$SESS" attach --cdp="$CDP" >/dev/null 2>&1; then
     echo "无法连接到浏览器 CDP：$CDP" >&2
-    echo "  浏览器起了吗？容器里看：vncserver -list / curl -s $CDP/json/version" >&2
+    echo "  浏览器起了吗？容器里看：curl -s $CDP/json/version / tail /tmp/chromium.log" >&2
     exit 1
   fi
 fi

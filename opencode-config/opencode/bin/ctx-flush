@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Flush Magic Context pending drops now — the agent-usable twin of /ctx-flush.
+
+Finds the Magic Context RPC server that owns this session (or the one given),
+then applies every queued drop. Changes take effect on the next message.
+
+Run it only when the user asked for cleanup (the /ctx-clean command does that).
+Routine ctx_reduce housekeeping must NOT flush: it rebuilds the prompt-cache
+prefix, so a mid-turn flush costs more than the tokens it frees.
+
+Usage: ctx-flush [session-id] [project-dir]
+  Defaults: $OPENCODE_SESSION_ID, $PWD
+"""
+
+import glob
+import hashlib
+import json
+import os
+import sys
+import urllib.request
+
+
+def rpc(port, token, method, payload, timeout=5):
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/rpc/{method}",
+        data=json.dumps(payload).encode(),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        body = resp.read()
+        return json.loads(body) if body else {}
+
+
+def main():
+    session = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OPENCODE_SESSION_ID", "")
+    directory = os.path.realpath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd())
+    if not session:
+        print("ctx-flush: no session id (pass it as $1 or set OPENCODE_SESSION_ID)")
+        return 1
+
+    # Same resolution order as magic-context itself: explicit override, then XDG_DATA_HOME,
+    # then the platform default. Both containers differ here, so never hardcode one.
+    storage = os.environ.get("MAGIC_CONTEXT_STORAGE_DIR") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+        "cortexkit",
+        "magic-context",
+    )
+    project_hash = hashlib.sha256(directory.encode()).hexdigest()[:16]
+    project_rpc = os.path.join(storage, "rpc", project_hash)
+    candidates = sorted(glob.glob(os.path.join(project_rpc, "port-*.json")))
+    if not candidates:
+        candidates = sorted(glob.glob(os.path.join(storage, "rpc", "*", "port-*.json")))
+    if not candidates:
+        print("ctx-flush: no Magic Context RPC port file found")
+        return 1
+
+    seen = set()
+    for path in candidates:
+        try:
+            with open(path) as fh:
+                rec = json.load(fh)
+        except Exception:
+            continue
+        port, token = rec.get("port"), rec.get("token")
+        if not port or not token or port in seen:
+            continue
+        seen.add(port)
+        try:
+            if not rpc(port, token, "session-owner", {"sessionId": session}).get("owner"):
+                continue
+        except Exception:
+            continue
+
+        pending = -1
+        try:
+            detail = rpc(
+                port,
+                token,
+                "status-detail",
+                {"sessionId": session, "directory": directory},
+            )
+            pending = int(detail.get("pendingOpsCount") or 0)
+        except Exception:
+            pass
+        if pending == 0:
+            print("Flushed: nothing queued (0 pending).")
+            return 0
+
+        try:
+            result = rpc(
+                port,
+                token,
+                "flush",
+                {"sessionId": session, "directory": directory},
+            )
+        except Exception:
+            continue
+        if result.get("ok"):
+            print(result.get("message") or "Flushed.")
+            return 0
+
+    print("ctx-flush: no Magic Context server owned this session")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

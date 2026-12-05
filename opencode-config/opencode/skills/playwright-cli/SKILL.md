@@ -8,10 +8,12 @@ allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(npx playwright:*) Bash(npx
 
 > **This container's fixed setup — read this first**
 >
-> `playwright` 1.64.1 is installed globally (CLI + library, **no browser download**), and a
-> KasmVNC Chromium already runs inside the container with CDP on `127.0.0.1:9222`. That
-> browser is where a human completes QR-code / CAPTCHA / 2FA sign-ins
-> (`docs/interactive-browser.md`), so automating it means **reusing a signed-in session**.
+> `playwright` 1.65.1 is installed globally (CLI + library), and the Chrome for Testing it
+> manages is baked into the image (`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`) and already
+> running **headless** with CDP on `127.0.0.1:9222`. Its profile lives on the volume, so
+> automating it means **reusing a signed-in session**. There is no VNC: a step only a human can
+> do is answered with `pw screenshot --filename=<file>` into the chat or a tunnelled DevTools frontend
+> (`docs/interactive-browser.md`).
 >
 > Take it over with the `pw` wrapper (idempotent `attach --cdp` + your command), **not** `open`:
 >

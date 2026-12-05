@@ -1,5 +1,9 @@
 # Interactive-browser routes — evaluation & decision record
 
+> **Status: superseded (2026-12-01).** The container now runs a headless Chrome for Testing driven
+> over CDP only — no X server, no VNC. This file is kept as the decision record for that earlier
+> choice; the live runbook is `docs/interactive-browser.md`.
+
 > This is the **comparison / decision record**. The chosen route (KasmVNC) is implemented and
 > documented, verified end-to-end, in **[`interactive-browser.md`](./interactive-browser.md)** —
 > that is the document to follow for the actual setup.

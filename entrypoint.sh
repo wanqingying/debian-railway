@@ -26,19 +26,19 @@ export WORKTREE_ROOT="${WORKTREE_ROOT:-/workspace/worktrees}"
 mkdir -p "$WORKTREE_ROOT"
 ln -sfn /scripts/worktree.sh /usr/local/bin/wt
 
-# `pw` (scripts/pw) — Playwright CLI pinned onto the in-container KasmVNC browser:
-# it attaches over CDP (idempotently) instead of launching, so an agent drives the
-# SAME signed-in session a human just logged into. `playwright cli open` is avoided
-# on purpose: it honours ~/.playwright/cli.config.json's cdpEndpoint but navigates the
-# user's current tab away (measured 2026-10-29 on playwright 1.64.1).
+# `pw` (scripts/pw) — Playwright CLI pinned onto the container's headless Chrome:
+# it attaches over CDP (idempotently) instead of launching its own browser, so every
+# call lands on the SAME signed-in profile. `playwright cli open` is avoided on purpose:
+# it honours ~/.playwright/cli.config.json's cdpEndpoint but navigates the current tab
+# away (measured 2026-10-29 on playwright 1.64.1).
 if [ -f /scripts/pw ]; then
     chmod +x /scripts/pw 2>/dev/null || true
     ln -sfn /scripts/pw /usr/local/bin/pw
 fi
 
 # `xdg-open` — route "the CLI wants to open a browser" (railway login, gh auth login --web)
-# to the in-container KasmVNC Chromium via CDP instead of a no-op. Debian's xdg-open would
-# try x-www-browser and never reach the VNC session; /usr/local/bin wins on PATH.
+# to the container's headless Chrome via CDP instead of a no-op. Debian's xdg-open would try
+# x-www-browser and never reach that browser; /usr/local/bin wins on PATH.
 if [ -f /scripts/xdg-open ]; then
     chmod +x /scripts/xdg-open 2>/dev/null || true
     ln -sfn /scripts/xdg-open /usr/local/bin/xdg-open
@@ -56,6 +56,20 @@ if [ -e "$HOME/.config/openchamber" ] && [ ! -L "$HOME/.config/openchamber" ]; t
     rm -rf "$HOME/.config/openchamber"
 fi
 ln -sfn "$OPENCHAMBER_DATA_DIR" "$HOME/.config/openchamber"
+
+# The Railway CLI keeps its OAuth login in ~/.railway, and /root is rebuilt on
+# every redeploy -- so `railway login` had to be repeated after each restart
+# (measured 2026-12-04: `railway up` worked, the next boot answered
+# "Unauthorized"). Put the directory on the volume instead. A real directory
+# left by the image or an earlier run is folded in first (no-clobber, the
+# volume wins) so `ln` cannot nest the link inside it.
+RAILWAY_HOME="$XDG_CONFIG_HOME/railway"
+mkdir -p "$RAILWAY_HOME"
+if [ -e "$HOME/.railway" ] && [ ! -L "$HOME/.railway" ]; then
+    cp -an "$HOME/.railway/." "$RAILWAY_HOME/" 2>/dev/null || true
+    rm -rf "$HOME/.railway"
+fi
+ln -sfn "$RAILWAY_HOME" "$HOME/.railway"
 
 # lark-cli (Feishu/Lark) keeps its app credentials, DPoP key and user tokens in
 # two hardcoded paths under $HOME — ~/.lark-cli (config.json) and
@@ -309,7 +323,7 @@ fi
 # resolved version cannot drift; this only deletes leftovers — an older pin, or an
 # `@latest` copy from before the pin — so a long-running container cannot keep
 # serving a stale build from disk. Keep the version in sync with opencode.jsonc.
-MC_PLUGIN_CACHE_SPEC="@cortexkit/opencode-magic-context@0.49.85"
+MC_PLUGIN_CACHE_SPEC="@cortexkit/opencode-magic-context@0.49.93"
 for d in "$HOME/.cache/opencode/npm" "${XDG_CACHE_HOME:-$HOME/.cache}/opencode/npm"; do
     for p in "$d"/@cortexkit/opencode-magic-context@*; do
         [ -e "$p" ] || continue
@@ -396,13 +410,13 @@ if command -v openchamber >/dev/null 2>&1; then
         || echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"
 fi
 
-# ---- Interactive browser (KasmVNC): a real Chromium on a virtual display ----
+# ---- Headless browser (Chrome for Testing, CDP only) ----
 # Optional; opt out with BROWSER_ENABLE=0. Started AFTER OpenChamber so the browser can never
 # compete with it for the boot window, and it starts no opencode process of its own — OpenChamber
-# stays the sole opencode owner. The browser keeps a DevTools endpoint on loopback (CDP) for the
-# agent and an HTML5 VNC view for manual sign-in (QR/CAPTCHA/2FA); its profile lives on the
-# volume so sign-ins survive a redeploy. Non-fatal: a failure here must not stop the container.
-# See docs/interactive-browser.md.
+# stays the sole opencode owner. No X server and no VNC: the agent drives it over loopback CDP,
+# and a human step (QR/CAPTCHA/2FA) is answered with a screenshot or a tunnelled DevTools
+# frontend. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
+# failure here must not stop the container. See docs/interactive-browser.md.
 if [ "${BROWSER_ENABLE:-1}" != 0 ] && [ -x /scripts/start-browser.sh ]; then
     /scripts/start-browser.sh || echo "[entrypoint] warning: interactive browser failed to start (continuing)"
 fi

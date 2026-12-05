@@ -176,7 +176,7 @@ fi
 # install; this is the fallback when the baked copy is missing. Keep the pin in
 # sync with the Dockerfile line. Installed per boot because
 # /usr/local (npm global) is wiped on redeploy.
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.2}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.3}"
 log "OpenCode CLI (v2) ${OPENCODE_VERSION}"
 if ! command -v opencode >/dev/null 2>&1; then
   npm install -g --allow-scripts=@opencode/cli "@opencode/cli@${OPENCODE_VERSION}" >/dev/null \
@@ -187,6 +187,15 @@ fi
 # so this is the line that says which pair this boot is really running).
 log "resolved: openchamber $(openchamber --version 2>/dev/null || echo 'n/a') · opencode $(opencode --version 2>/dev/null || echo 'n/a')"
 
+# OpenChamber prompt patch: hand the "discussion/decision" carrier choice to the `decide`
+# skill instead of OpenChamber's built-in "direction of work → always native ui". Must run
+# after the install above and before entrypoint.sh starts the UI. Upstream reword → the
+# script skips that spot with a [decide-patch] warning and we keep going (never fatal).
+if [ -f /scripts/patch-openchamber-decide.cjs ] && command -v openchamber >/dev/null 2>&1; then
+  node /scripts/patch-openchamber-decide.cjs "$(npm root -g)/@openchamber/web" \
+    || log "warning: OpenChamber decide patch not fully applied (see [decide-patch] above)"
+fi
+
 # ── CodeGraph ─────────────────────────────────────────────────────────────────
 # Baked into the image at a **pinned** version (Dockerfile: `@colbymchenry/codegraph@1.6.2`,
 # BD-002). The boot no longer upgrades it: CODEGRAPH_UPGRADE defaults to 0.
@@ -195,7 +204,7 @@ log "resolved: openchamber $(openchamber --version 2>/dev/null || echo 'n/a') ·
 # moving parts in one container. Now the image is the source of truth; set
 # CODEGRAPH_UPGRADE=1 deliberately to track latest again (that path is kept as an escape
 # hatch, and it is non-fatal like everything else here).
-CODEGRAPH_VERSION="${CODEGRAPH_VERSION:-1.6.4}"
+CODEGRAPH_VERSION="${CODEGRAPH_VERSION:-1.6.7}"
 CODEGRAPH_UPGRADE="${CODEGRAPH_UPGRADE:-0}"
 if command -v codegraph >/dev/null 2>&1; then
   if [ "$CODEGRAPH_UPGRADE" = "0" ]; then
@@ -231,47 +240,20 @@ else
     || log "warning: lark-cli install failed (continuing)"
 fi
 
-# ── Interactive browser (Chromium + KasmVNC) ────────────────────────────────────
-# A real, windowed Chromium on a virtual X display, reachable from a laptop browser over an
-# HTML5 VNC client — so manual sign-in (QR code, CAPTCHA, 2FA, device pairing) is possible —
-# and exposing CDP on loopback for the agent to attach to the SAME signed-in session.
-# Enabled unless BROWSER_ENABLE=0. chromium + CJK fonts are apt; KasmVNC is NOT in Debian and
-# comes from a pinned GitHub-release .deb (amd64 only). Runbook: docs/interactive-browser.md
-# Installed per boot because / is rebuilt on redeploy; guarded so a re-run is a no-op.
+# ── Headless browser (Chrome for Testing, installed by playwright) ──────────────
+# No X server, window manager or VNC: scripts/start-browser.sh runs Chrome in headless mode and
+# the agent drives it over CDP. The browser is baked into the image at PLAYWRIGHT_BROWSERS_PATH;
+# this repair path only re-fetches it when that copy is gone. Enabled unless BROWSER_ENABLE=0.
+# Runbook: docs/interactive-browser.md
 if [ "${BROWSER_ENABLE:-1}" != 0 ]; then
-  if command -v kasmvncserver >/dev/null 2>&1 && command -v chromium >/dev/null 2>&1; then
-    log "interactive browser: already installed"
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"
+  if ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux*/chrome >/dev/null 2>&1; then
+    log "headless browser: already present"
   else
-    log "interactive browser: chromium + KasmVNC"
-    # The apt lists from step 1 were cleaned up, so refresh them for this second apt run.
+    log "headless browser: installing Chrome for Testing into $PLAYWRIGHT_BROWSERS_PATH"
     apt-get update -qq
-    apt-get install -y --no-install-recommends \
-      chromium chromium-l10n fluxbox fonts-noto-cjk x11-utils scrot \
-      >/dev/null
-    KASMVNC_VERSION="${KASMVNC_VERSION:-1.5.2}"
-    # Upstream publishes both amd64 and arm64 bookworm .debs (verified 2026-10-29).
-    # This repair path does NOT verify a checksum (the image build does); it is
-    # best-effort and non-fatal by design.
-    case "$(uname -m)" in
-      x86_64|amd64) KASMVNC_ARCH=amd64 ;;
-      aarch64|arm64) KASMVNC_ARCH=arm64 ;;
-      *) KASMVNC_ARCH="" ;;
-    esac
-    if [ -z "$KASMVNC_ARCH" ]; then
-      log "warning: no KasmVNC .deb published for $(uname -m) — skipping"
-    else
-      KASMVNC_ASSET="kasmvncserver_debian_bookworm_${KASMVNC_VERSION}_${KASMVNC_ARCH}.deb"
-      KASMVNC_DEB="/tmp/$KASMVNC_ASSET"
-      KASMVNC_RELEASE="https://github.com/kasmtech/KasmVNC/releases/download/v${KASMVNC_VERSION}"
-      if curl -fsSL -o "$KASMVNC_DEB" "$KASMVNC_RELEASE/$KASMVNC_ASSET" ||
-         curl -fsSL -o "$KASMVNC_DEB" "$KASMVNC_RELEASE/${KASMVNC_ASSET/_debian_bookworm_/_bookworm_}"; then
-        apt-get install -y "$KASMVNC_DEB" >/dev/null \
-          || log "warning: KasmVNC install failed (continuing without the interactive browser)"
-      else
-        log "warning: KasmVNC download failed (continuing without the interactive browser)"
-      fi
-      rm -f "$KASMVNC_DEB"
-    fi
+    playwright install --with-deps --no-shell chromium >/dev/null 2>&1 \
+      || log "warning: Chrome for Testing install failed (continuing)"
     apt-get clean
     rm -rf /var/lib/apt/lists/*
   fi
@@ -341,8 +323,7 @@ printf 'ffmpeg    %s\n' "$(ffmpeg -version 2>/dev/null | head -1)"
 printf 'lsof      %s\n' "$(lsof -v 2>&1 | grep -oE 'revision: [0-9.]+' | head -1)"
 printf 'pdftotext %s\n' "$(pdftotext -v 2>&1 | head -1)"
 printf 'pypdf     %s\n' "$(python3 -c 'import pypdf; print(getattr(pypdf, "__version__", "installed"))' 2>/dev/null || echo missing)"
-printf 'chromium  %s\n' "$(chromium --version 2>/dev/null || echo missing)"
-printf 'kasmvnc   %s\n' "$(dpkg-query -W -f='${Version}' kasmvncserver 2>/dev/null || echo missing)"
+printf 'chrome    %s\n' "$(ls -d "${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -1 || echo missing)"
 
 cat <<EOF
 

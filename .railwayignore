@@ -1,7 +1,7 @@
 .codegraph
 .git
 .gitignore
-assets
+/assets
 *.md
 !opencode-config/**/*.md
 !opencode-config/assets/**

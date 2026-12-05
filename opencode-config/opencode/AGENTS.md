@@ -12,6 +12,14 @@
 - **Model facts** (context window, output cap, price): models.dev, not memory. A reseller row is the upstream spec, not a promise it is enforced.
 - **Never rename a worktree's display name.** The `openchamber` tool's `work.name` action is forbidden in this project and this container, and so is any substitute (`git branch -m`, editing `branch.<name>.description`) done to change what a worktree shows as. A worktree's task name belongs to the user: when one needs renaming, say so in the reply and let the user change it.
 
+## Interaction: discussion and decision cards
+
+Use `decide` when the user wants to talk through a concrete option, preference, or trade-off, or needs to decide or approve an action. A discussion card can gather views before a decision is ready; a choice made in discussion does not authorise implementation.
+
+Use text for open-ended exploration until a concrete question emerges, and for explanations, reports, progress, or when the user requests text. Handle obvious, reversible details yourself. The skill defines the channel and answer handling.
+
+- Answers arrive as `{ answered: true, summary, data }`; `answered: false` means the user replied in chat instead — continue from chat, do not re-ask on a page.
+
 ## 项目、skill、文档、工具（列出部分常用的-并非全部）
 
 **项目**
@@ -40,6 +48,7 @@
 
 | 你在做什么 | 先读 |
 |---|---|
+| 容器的启动顺序、服务、文件用途（本机实现细节） | `internals.md` |
 | 写/改提示词、skill、工具描述、`AGENTS.md` | `prompt-skill-tool-design.md` |
 | 调研 / 选型 / 技术对比（项目内） | `docs/research/` 存档（`<主题>-<日期>.md`）——先查有没有旧结论，别重复调研 |
 | 跑 railway CLI | `railway-cli.md`——查过再下命令，别猜参数 |
@@ -138,10 +147,11 @@ All code comments and documentation (README, docs, commit messages, PR descripti
 
 ## 浏览器
 
-本容器只有一个浏览器：窗口化 Chromium（`DISPLAY=:1`，VNC `8444` 经 SSH 隧道给人看和操作；CDP `127.0.0.1:9222` 给 agent 用）。扫码、验证码、OAuth 回调这类步骤让用户在 VNC 里完成。
+本容器只有一个浏览器：无头 Chrome for Testing（镜像内 `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`），CDP 在 `127.0.0.1:9222`，profile 在卷上。没有 X、没有 VNC。
 
-- 接同一个实例：`pw <子命令>`，或 `connectOverCDP("http://127.0.0.1:9222", {noDefaults:true,isLocal:true})`。别用 `playwright cli open`（会导航走用户当前标签页）。
-- 不要另起浏览器：不 `--headless`、不换 profile / 端口、不删 `SingletonLock` —— 会顶掉可视浏览器。卡住先按 `$XDG_CONFIG_HOME/opencode/docs/browser-self-check.md` 自检，重启用 `/scripts/start-browser.sh`。
+- 接同一个实例：`pw <子命令>`，或 `connectOverCDP("http://127.0.0.1:9222", {noDefaults:true,isLocal:true})`。别用 `playwright cli open`（会导航走当前标签页）。
+- 需要人操作（扫码、验证码、2FA）：`pw screenshot --filename=<文件>` 把图发到对话里；需要真人点击/输入时，让用户 SSH 隧道 `9222`，在本地 Chrome 打开 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:9222/devtools/page/<id>`。不要为了这些步骤去装 VNC 或另起窗口化浏览器。
+- 卡住先按 `$XDG_CONFIG_HOME/opencode/docs/browser-self-check.md` 自检，重启用 `/scripts/start-browser.sh`。
 
 ## 飞书 / Lark
 

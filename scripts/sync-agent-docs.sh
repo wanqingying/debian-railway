@@ -22,6 +22,7 @@ dst="$root/opencode-config/opencode/docs"
 
 docs=(
     prompt-skill-tool-design
+    internals
     railway-cli
     worktrees
     browser-self-check

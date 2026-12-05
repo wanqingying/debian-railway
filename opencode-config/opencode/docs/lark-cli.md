@@ -52,7 +52,7 @@ lark-cli auth login --device-code "<device_code>"                      # 用户�
 
 - 每次重试都会**作废上一轮的 device code**，不要用短超时反复重试。
 - 需要指定权限：`--domain calendar,task` 或 `--scope "docs:document.content:read"`。
-- 用户要在浏览器里完成：容器里的 VNC 浏览器（`docs/interactive-browser.md`）或用户自己的手机扫码都可以。
+- 用户要在浏览器里完成：把容器浏览器的截图发到对话里让用户扫码（`docs/interactive-browser.md` §3），或用户自己的手机扫码都可以。
 
 ## Agent skills
 
