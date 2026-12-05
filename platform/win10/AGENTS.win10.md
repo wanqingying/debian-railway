@@ -33,7 +33,7 @@
 - BD-007 的全局包都装在 fnm 的 v24.22.2 下：`@opencode/cli` 2.4.3、`@openchamber/web` 2.8.0（官方 npm，不再有自维护 fork）、`@colbymchenry/codegraph` 1.6.7、`playwright` 1.65.1、`@larksuite/cli` 1.0.99。`npm root -g` 指向 `%LOCALAPPDATA%\fnm_multishells\<id>\node_modules`，每个 shell 的 `<id>` 都不同——别把那个路径写进脚本，用 `npm root -g` 现算。
 - `openchamber` 在 `127.0.0.1:3000`，内嵌 opencode v2.4.3。`pnpm`/`bun` 没装，本机用 npm。
 - `@openchamber/web` 装好后必须打一次 decide 补丁（`scripts/patch-openchamber-decide.cjs`，`setup.ps1` 会自动跑）：不打的话 OpenChamber 用自己的交互措辞，`decide` 会静默退回原生 ui。`verify.ps1` 的 `decide patch applied` 盯着这条。
-- `/ctx-clean` 的第 2 步在命令文件里就已经是 Windows 写法：`python "%USERPROFILE%\.config\opencode\bin\ctx-flush"`（`setup.ps1` 会把整句换掉，不留附注）。**`python3` 在这台机器上是 Microsoft Store 的占位符**，跑它既没输出也不执行脚本；用 `python`（3.13.4）。
+- `/ctx-clean` 的第 2 步在命令文件里就已经是 PowerShell 写法：`python "$env:USERPROFILE\.config\opencode\bin\ctx-flush"`（`setup.ps1` 会把整句换掉，不留附注）。**`python3` 在这台机器上是 Microsoft Store 的占位符**，跑它既没输出也不执行脚本；用 `python`（3.13.4）。
 
 ## Interaction: discussion and decision cards
 

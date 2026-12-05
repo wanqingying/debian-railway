@@ -329,11 +329,11 @@ if (Test-Path -LiteralPath $bookSkill) {
     $new  = $text
     $new = $new.Replace('## Container adaptation (opencode on Railway)', '## Machine adaptation (opencode on Windows)')
     $new = $new.Replace('This copy lives in the opencode global skills directory on a persistent volume.', 'This copy lives in the opencode global skills directory of this machine.')
-    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/book-to-skill/` (`/workspace/.opencode/config/opencode/skills/book-to-skill/`)', '`%USERPROFILE%\.config\opencode\skills\book-to-skill\`')
-    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/<slug>/`, opencode''s global skills root on the volume. Do **not** use `~/.agents/skills`: `$HOME` is `/root`, which is wiped on every redeploy, so anything written there is lost.', '`%USERPROFILE%\.config\opencode\skills\<slug>\`, opencode''s global skills root. Do **not** use `~/.agents/skills` - opencode does not read it.')
+    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/book-to-skill/` (`/workspace/.opencode/config/opencode/skills/book-to-skill/`)', '`$env:USERPROFILE\.config\opencode\skills\book-to-skill\`')
+    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/<slug>/`, opencode''s global skills root on the volume. Do **not** use `~/.agents/skills`: `$HOME` is `/root`, which is wiped on every redeploy, so anything written there is lost.', '`$env:USERPROFILE\.config\opencode\skills\<slug>\`, opencode''s global skills root. Do **not** use `~/.agents/skills` - opencode does not read it.')
     if ($new -ne $text) {
         [System.IO.File]::WriteAllText($bookSkill, $new, $utf8)
-        Ok 'book-to-skill SKILL.md: paths -> %USERPROFILE%\.config\opencode\skills'
+        Ok 'book-to-skill SKILL.md: paths -> $env:USERPROFILE\.config\opencode\skills'
     } else {
         Warn 'book-to-skill SKILL.md: container paths not found - upstream reworded them; check by hand'
     }
@@ -348,10 +348,10 @@ $ctxClean = Join-Path (Join-Path $opencodeCfg 'commands') 'ctx-clean.md'
 if (Test-Path -LiteralPath $ctxClean) {
     $text  = [System.IO.File]::ReadAllText($ctxClean, [System.Text.Encoding]::UTF8)
     $posix = '运行 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/ctx-flush`（失败则用 `python3` 跑同一路径）'
-    $win   = '运行 `python "%USERPROFILE%\.config\opencode\bin\ctx-flush"`（`python3` 是 Microsoft Store 占位符，用 `python`）'
+    $win   = '运行 `python "$env:USERPROFILE\.config\opencode\bin\ctx-flush"`（`python3` 是 Microsoft Store 占位符，用 `python`）'
     if ($text.Contains($posix)) {
         [System.IO.File]::WriteAllText($ctxClean, $text.Replace($posix, $win), $utf8)
-        Ok 'ctx-clean.md step 2 -> python "%USERPROFILE%\...\ctx-flush"'
+        Ok 'ctx-clean.md step 2 -> python "$env:USERPROFILE\...\ctx-flush"'
     } else {
         Warn 'ctx-clean.md: step 2 is not in the expected POSIX form - upstream reworded it; check /ctx-clean by hand'
     }
