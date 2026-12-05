@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Bootstrap the agent stack (opencode + OpenChamber + magic-context + codegraph)
@@ -245,64 +245,115 @@ foreach ($skill in $retiredSkills) {
     }
 }
 
-# The playwright-cli skill's preamble describes the container's browser (a baked
-# Chrome for Testing under /opt/ms-playwright, driven by `pw`). None of that exists
-# here - this machine attaches to the user's own Chrome on CDP 9222 - so insert a
-# Windows override right after the front matter. An insertion (not a replacement)
-# keeps working when upstream rewords the section below it.
+# --- 3c. vendored skills and commands written for the container --------------
+# These artefacts describe the container: a baked Chrome for Testing driven by a `pw`
+# wrapper, XDG paths under /workspace, and a `python3` that is a real interpreter.
+# Each copy is rewritten in place to say what is true on this machine. Appending an
+# "ignore the part above/below" note instead would leave two contradictory instruction
+# sets in one file, which is the failure this step exists to prevent.
+
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+# playwright-cli: replace the container preamble (a contiguous blockquote) with a
+# Windows one, and rename the command - `playwright-cli` is an image-only shim.
 $pwSkill = Join-Path (Join-Path (Join-Path $opencodeCfg 'skills') 'playwright-cli') 'SKILL.md'
 if (Test-Path -LiteralPath $pwSkill) {
-    $text = Get-Content -Raw -LiteralPath $pwSkill
-    if ($text -notmatch 'Windows override \(platform/win10/setup\.ps1\)') {
-        $marker = "---`n"
-        $end = $text.IndexOf($marker, $text.IndexOf($marker) + $marker.Length)
-        if ($end -gt 0) {
-            $note = @"
-
-> **Windows override (platform/win10/setup.ps1)** — ignore the container setup below.
-> There is no `pw` wrapper and no baked browser on this machine: Playwright attaches to
-> your own Chrome, started as
-> ``chrome.exe --remote-debugging-port=9222 --user-data-dir="E:\chrome-debug"``.
-> Use ``connectOverCDP('http://127.0.0.1:9222', { noDefaults: true, isLocal: true })``
-> or ``playwright cli attach --cdp=http://127.0.0.1:9222``, and never start another
-> browser or a headless one.
-
-"@
-            $at = $end + $marker.Length
-            $text = $text.Substring(0, $at) + $note + $text.Substring($at)
-            [System.IO.File]::WriteAllText($pwSkill, $text)
-            Ok 'playwright-cli SKILL.md: Windows browser override inserted'
-        } else {
-            Warn 'playwright-cli SKILL.md: no closing front-matter fence - override skipped'
+    $text  = [System.IO.File]::ReadAllText($pwSkill, [System.Text.Encoding]::UTF8)
+    $lines = $text -split "`r?`n"
+    $start = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i].StartsWith("> **This container's fixed setup")) { $start = $i; break }
+    }
+    if ($start -lt 0) {
+        Warn 'playwright-cli SKILL.md: container preamble not found - upstream reworded it; check the skill by hand'
+    } else {
+        $end = $start
+        for ($i = $start; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].TrimStart().StartsWith('>')) { $end = $i }
+            elseif ($lines[$i].Trim().Length -gt 0) { break }
         }
+        $block = @(
+            '> **This machine''s setup - read this first**',
+            '>',
+            '> `playwright` 1.65.1 is installed globally (CLI + library) and drives **your own',
+            '> Chrome** over CDP on `127.0.0.1:9222`, started once as',
+            '> `chrome.exe --remote-debugging-port=9222 --user-data-dir="E:\chrome-debug"`. That',
+            '> profile is separate, so signing in once keeps the session; it is a normal windowed',
+            '> browser, not headless.',
+            '>',
+            '> Take it over with an explicit `attach`, **not** `open`:',
+            '>',
+            '> ```bash',
+            '> playwright cli attach --cdp=http://127.0.0.1:9222',
+            '> playwright cli eval "document.title"      # read the current page',
+            '> playwright cli snapshot                   # refs to click: playwright cli click e15',
+            '> playwright cli goto https://example.com',
+            '> ```',
+            '>',
+            '> `open` is the "open a browser" verb: it runs `page.goto()` and **navigates the',
+            '> user''s current tab away**. `attach` leaves the page alone.',
+            '>',
+            '> For real programs (assertions, loops, multiple contexts, network interception) use',
+            '> the library rather than the CLI:',
+            '>',
+            '> ```js',
+            '> const { chromium } = require(''playwright'');   // resolved from the global node_modules',
+            '> const browser = await chromium.connectOverCDP(''http://127.0.0.1:9222'', {',
+            '>   noDefaults: true,   // it is the user''s browser; skip Playwright''s overrides',
+            '>   isLocal: true,      // same host as the browser',
+            '> });',
+            '> const page = browser.contexts()[0].pages()[0];   // reuse the signed-in default context',
+            '> ```'
+        )
+        $head  = @()
+        if ($start -gt 0) { $head = $lines[0..($start - 1)] }
+        $after = @()
+        if ($end + 1 -lt $lines.Count) { $after = $lines[($end + 1)..($lines.Count - 1)] }
+        $new = ((@($head) + $block + $after) -join "`n")
+        $new = $new.Replace('playwright-cli ', 'playwright cli ')
+        $new = $new.Replace('Bash(playwright-cli:*) Bash(pw:*)', 'Bash(playwright:*)')
+        $new = $new.Replace('global `playwright-cli` command', 'global `playwright cli` command')
+        $new = $new.Replace('before `playwright-cli` runs', 'before `playwright cli` runs')
+        $new = $new.Replace('install `playwright-cli` as a global command', 'install `playwright` as a global package')
+        $new = $new.Replace('npm install -g @playwright/cli@latest', 'npm install -g playwright@1.65.1')
+        [System.IO.File]::WriteAllText($pwSkill, $new, $utf8)
+        Ok 'playwright-cli SKILL.md: container preamble replaced, commands -> playwright cli'
     }
 }
 
-# /ctx-clean tells the agent to run the ctx-flush helper, spelled the way a POSIX
-# shell expands it: `${XDG_CONFIG_HOME:-$HOME/.config}` and `python3`. Neither works
-# here - PowerShell does not expand that form, and `python3` on Windows is the Store
-# stub. Rewrite both literals in the copied command; if upstream rewords the line the
-# pattern stops matching, so say so instead of shipping a command that cannot run.
+# book-to-skill: points at its own scripts and the generated-skill root with the
+# container's XDG spelling and the volume path; neither resolves here.
+$bookSkill = Join-Path (Join-Path (Join-Path $opencodeCfg 'skills') 'book-to-skill') 'SKILL.md'
+if (Test-Path -LiteralPath $bookSkill) {
+    $text = [System.IO.File]::ReadAllText($bookSkill, [System.Text.Encoding]::UTF8)
+    $new  = $text
+    $new = $new.Replace('## Container adaptation (opencode on Railway)', '## Machine adaptation (opencode on Windows)')
+    $new = $new.Replace('This copy lives in the opencode global skills directory on a persistent volume.', 'This copy lives in the opencode global skills directory of this machine.')
+    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/book-to-skill/` (`/workspace/.opencode/config/opencode/skills/book-to-skill/`)', '`%USERPROFILE%\.config\opencode\skills\book-to-skill\`')
+    $new = $new.Replace('`$XDG_CONFIG_HOME/opencode/skills/<slug>/`, opencode''s global skills root on the volume. Do **not** use `~/.agents/skills`: `$HOME` is `/root`, which is wiped on every redeploy, so anything written there is lost.', '`%USERPROFILE%\.config\opencode\skills\<slug>\`, opencode''s global skills root. Do **not** use `~/.agents/skills` - opencode does not read it.')
+    if ($new -ne $text) {
+        [System.IO.File]::WriteAllText($bookSkill, $new, $utf8)
+        Ok 'book-to-skill SKILL.md: paths -> %USERPROFILE%\.config\opencode\skills'
+    } else {
+        Warn 'book-to-skill SKILL.md: container paths not found - upstream reworded them; check by hand'
+    }
+}
+
+# /ctx-clean: step 2 says "run <path>" and names `python3`; Windows cannot execute an
+# extensionless file and `python3` is the Microsoft Store stub. Rewrite the sentence
+# into the one runnable command rather than appending a caveat that contradicts it.
 $ctx = Get-Command python -ErrorAction SilentlyContinue
 if (-not $ctx) { Warn 'python not on PATH - /ctx-clean cannot flush until a Python 3 is installed' }
 $ctxClean = Join-Path (Join-Path $opencodeCfg 'commands') 'ctx-clean.md'
 if (Test-Path -LiteralPath $ctxClean) {
-    $text = Get-Content -Raw -LiteralPath $ctxClean
-    $win  = $text.Replace('${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/ctx-flush', '%USERPROFILE%\.config\opencode\bin\ctx-flush').Replace('`python3`', '`python`')
-    if ($win -ne $text) {
-        [System.IO.File]::WriteAllText($ctxClean, $win)
-        Ok 'ctx-clean.md rewritten for Windows (python, %USERPROFILE%)'
+    $text  = [System.IO.File]::ReadAllText($ctxClean, [System.Text.Encoding]::UTF8)
+    $posix = '运行 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/ctx-flush`（失败则用 `python3` 跑同一路径）'
+    $win   = '运行 `python "%USERPROFILE%\.config\opencode\bin\ctx-flush"`（`python3` 是 Microsoft Store 占位符，用 `python`）'
+    if ($text.Contains($posix)) {
+        [System.IO.File]::WriteAllText($ctxClean, $text.Replace($posix, $win), $utf8)
+        Ok 'ctx-clean.md step 2 -> python "%USERPROFILE%\...\ctx-flush"'
     } else {
-        Warn 'ctx-clean.md: POSIX form not found - upstream reworded it; check /ctx-clean by hand'
-    }
-    # Appended, not substituted: the command says "run <path>", which a POSIX shell
-    # executes through the shebang and Windows cannot. Keeps working if upstream
-    # rewords step 2.
-    $win = Get-Content -Raw -LiteralPath $ctxClean
-    if ($win -notmatch 'Windows \(platform/win10/setup\.ps1\)') {
-        $note = "`n`n> Windows（platform/win10/setup.ps1）：本机直接执行这个文件不成立，用 python 显式调用 —— ``python ""%USERPROFILE%\.config\opencode\bin\ctx-flush""``；``python3`` 是 Microsoft Store 的占位符，不要用。`n"
-        [System.IO.File]::AppendAllText($ctxClean, $note)
-        Ok 'ctx-clean.md: Windows invocation note appended'
+        Warn 'ctx-clean.md: step 2 is not in the expected POSIX form - upstream reworded it; check /ctx-clean by hand'
     }
 }
 
