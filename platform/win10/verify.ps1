@@ -84,9 +84,9 @@ Check 'BD pins installed' {
     $raw = (cmd /c 'npm ls -g --depth=0 --json 2>nul') -join "`n"
     $tree = $raw | ConvertFrom-Json
     $want = @(
-        @('@opencode/cli', '2.4.2'),
+        @('@opencode/cli', '2.4.3'),
         @('@openchamber/web', '2.8.0'),
-        @('@colbymchenry/codegraph', '1.6.4'),
+        @('@colbymchenry/codegraph', '1.6.7'),
         @('playwright', '1.65.1'),
         @('@larksuite/cli', '1.0.99')
     )
@@ -97,7 +97,7 @@ Check 'BD pins installed' {
         if (-not $have) { $bad += "$name missing" }
         elseif ($have -ne $pair[1]) { $bad += "$name $have != $($pair[1])" }
     }
-    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-005") }
+    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-007") }
 }
 
 # --- config -----------------------------------------------------------------
@@ -241,6 +241,26 @@ Check 'worktree root rewritten' {
     if (-not (Test-Path $p)) { return @($false, 'no config') }
     $hit = Select-String -Path $p -Pattern '/workspace/worktrees' -SimpleMatch -Quiet
     @((-not $hit), $(if ($hit) { 'still the container path - re-run setup.ps1' } else { 'no /workspace path' }))
+}
+
+# Any /workspace left in the config is a path this machine cannot resolve: the MCP
+# servers that read a key from a file are the other place it appears.
+Check 'no container paths in config' {
+    $p = (Join-Path (Join-Path $configHome 'opencode') 'opencode.jsonc')
+    if (-not (Test-Path $p)) { return @($false, 'no config') }
+    $hits = @(Select-String -Path $p -Pattern '/workspace/' -SimpleMatch)
+    @(($hits.Count -eq 0), $(if ($hits.Count) { ($hits | ForEach-Object { 'line ' + $_.LineNumber }) -join ', ' } else { 'none' }))
+}
+
+# The decide skill relies on OpenChamber's built-in guidance being rewritten; a stock
+# install keeps its own wording and decide silently falls back to native ui.
+Check 'decide patch applied' {
+    $patch = Join-Path (Join-Path $RepoRoot 'scripts') 'patch-openchamber-decide.cjs'
+    $pkg = Join-Path ((cmd /c 'npm root -g 2>nul') -join '').Trim() '@openchamber\web'
+    if (-not (Test-Path -LiteralPath $patch)) { return @($false, "no $patch") }
+    if (-not (Test-Path -LiteralPath $pkg)) { return @($false, 'no @openchamber/web in the global prefix') }
+    $out = cmd /c "node `"$patch`" --check `"$pkg`" 2>&1"
+    if ($LASTEXITCODE -eq 0) { @($true, '3/3 rewritten') } else { @($false, 'stock wording - run setup.ps1') }
 }
 
 # --- drift check ------------------------------------------------------------

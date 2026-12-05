@@ -25,13 +25,23 @@
 
 ## 终端与 Node 版本
 
-- Node 只有一个来源：**fnm 的 v24.22.2**。两个 profile（`pwsh` 7 和 Windows PowerShell 5.1）都装了 fnm 钩子，哪个窗口打开都是 `node v24.22.2` + `opencode v2.4.2`。
+- Node 只有一个来源：**fnm 的 v24.22.2**。两个 profile（`pwsh` 7 和 Windows PowerShell 5.1）都装了 fnm 钩子，哪个窗口打开都是 `node v24.22.2` + `opencode v2.4.3`。
 - 2026-11-14 清掉了两处抢在前面的旧版本：机器 PATH 上的 `E:\Program Files\nodejs`（`node.exe` 报 23.9.0，winget 记录却是 `OpenJS.NodeJS.22` 22.13.0）已整体卸载，`%APPDATA%\npm` 里残留的 `opencode-ai@1.1.45`（v1）也删了——v1 会去开 v2 的 `opencode.db`，那正是"每轮回复都被中断"的来源。卸载前的机器/用户 PATH 备份在 `~\.config\opencode\backup\`。
 - 代价：**没有 profile 的进程**（`-NoProfile`、cmd、部分 IDE 任务）现在找不到 `node`/`npm`/`opencode`。跑 Node 一律用 `pwsh`；真要裸环境，把 fnm 的安装目录 `%APPDATA%\fnm\node-versions\v24.22.2\installation` 加进机器 PATH——它会自动成为那台 npm 的全局 prefix，装的还是 BD 那套。
 - `platform\win10\verify.ps1` 的 `node >= 24.14` / `BD pins installed` 两行只在带 profile 的窗口里有意义。
 - **`node --test opencode-config/opencode/lib/session-search.test.ts` 在本机要跑 ~160 秒**，别当成卡死。实测（2026-11-27）：15 个用例全过，其中 `a tiny budget…` 一个占 142 秒，而这 142 秒花在**建 fixture**（往临时 SQLite 插 1200 行）上，`searchSessions` 本身只用 5 ms——Defender 扫 `%TEMP%` 的写入。前台跑会被 120 秒超时掐断，用后台 shell 或加大超时。
-- BD-005 的全局包都装在 fnm 的 v24.22.2 下：`@opencode/cli` 2.4.2、`@openchamber/web` 2.8.0（官方 npm，不再有自维护 fork）、`@colbymchenry/codegraph` 1.6.4、`playwright` 1.65.1、`@larksuite/cli` 1.0.99。`npm root -g` 指向 `%LOCALAPPDATA%\fnm_multishells\<id>\node_modules`，每个 shell 的 `<id>` 都不同——别把那个路径写进脚本，用 `npm root -g` 现算。
-- `openchamber` 在 `127.0.0.1:3000`，内嵌 opencode v2.4.2。`pnpm`/`bun` 没装，本机用 npm。
+- BD-007 的全局包都装在 fnm 的 v24.22.2 下：`@opencode/cli` 2.4.3、`@openchamber/web` 2.8.0（官方 npm，不再有自维护 fork）、`@colbymchenry/codegraph` 1.6.7、`playwright` 1.65.1、`@larksuite/cli` 1.0.99。`npm root -g` 指向 `%LOCALAPPDATA%\fnm_multishells\<id>\node_modules`，每个 shell 的 `<id>` 都不同——别把那个路径写进脚本，用 `npm root -g` 现算。
+- `openchamber` 在 `127.0.0.1:3000`，内嵌 opencode v2.4.3。`pnpm`/`bun` 没装，本机用 npm。
+- `@openchamber/web` 装好后必须打一次 decide 补丁（`scripts/patch-openchamber-decide.cjs`，`setup.ps1` 会自动跑）：不打的话 OpenChamber 用自己的交互措辞，`decide` 会静默退回原生 ui。`verify.ps1` 的 `decide patch applied` 盯着这条。
+- `/ctx-clean` 的 flush 辅助脚本是 Python，本机这样跑：`python "$env:USERPROFILE\.config\opencode\bin\ctx-flush"`（`setup.ps1` 会把命令文件里的 `${XDG_CONFIG_HOME:-$HOME/.config}` 和 `python3` 换成 Windows 写法）。**`python3` 在这台机器上是 Microsoft Store 的占位符**，跑它既没输出也不执行脚本；用 `python`（3.13.4）。
+
+## Interaction: discussion and decision cards
+
+Use `decide` when the user wants to talk through a concrete option, preference, or trade-off, or needs to decide or approve an action. A discussion card can gather views before a decision is ready; a choice made in discussion does not authorise implementation.
+
+Use text for open-ended exploration until a concrete question emerges, and for explanations, reports, progress, or when the user requests text. Handle obvious, reversible details yourself. The skill defines the channel and answer handling.
+
+- Answers arrive as `{ answered: true, summary, data }`; `answered: false` means the user replied in chat instead — continue from chat, do not re-ask on a page.
 
 ## 项目、skill、文档、工具（列出部分常用的-并非全部）
 
@@ -61,6 +71,7 @@
 
 | 你在做什么 | 先读 |
 |---|---|
+| 容器的启动顺序、服务、文件用途（Linux 那台，本机不适用但同名概念可对照） | `internals.md` |
 | 写/改提示词、skill、工具描述、`AGENTS.md` | `prompt-skill-tool-design.md` |
 | 读需要登录的网站、Reddit | `agent-web-access.md` |
 | 装环境、Godot、godot-ai、排错、从 `main` 同步 | 本仓库 `docs/win10-setup.md` |
@@ -188,7 +199,7 @@ Windows 没有会重建的根文件系统，但有更坏的失效方式：**OneD
 
 Godot **4.7.2 便携版已装**：`E:\APPS\godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe`（`--version` → `4.7.2.stable.official.ed1daf0bf`）。外面那层同名目录是 Windows「全部解压缩」按 zip 名建的，exe 在它里面——`verify.ps1` 的 `godot 4.7 executable` 按版本找文件而不是写死路径，换布局时用 `GODOT_EXE` 指过去。现有项目都在 `E:\APPS\godot\projects\`（另有 `gms\`、`godot-demo-projects-master\`）。
 
-`godot-ai` 插件还没装，所以 MCP 条目缺失：`verify.ps1` 的 `godot-ai mcp entry` 会一直 FAIL 到装好插件、在 dock 里 Configure 为止。它要求的运行前提已经备齐：Godot ≥ 4.7（本机 4.7.2）、`uv`、MCP 客户端（opencode 2.4.2）。
+`godot-ai` 插件还没装，所以 MCP 条目缺失：`verify.ps1` 的 `godot-ai mcp entry` 会一直 FAIL 到装好插件、在 dock 里 Configure 为止。它要求的运行前提已经备齐：Godot ≥ 4.7（本机 4.7.2）、`uv`、MCP 客户端（opencode 2.4.3）。
 
 - **`uv` 已装 0.13.8**（`C:\Users\wanqingying\.local\bin\uv.exe`，用户 PATH 已含该目录）。插件的 Python server 由它拉起，首次启动会联网拉 Python 和钉死的依赖，之后走缓存。**装 uv 之前就已开着的 Godot 编辑器看不到它**，装完要重启编辑器。`verify.ps1` 的 `uv on PATH` 盯着这条。
 
@@ -201,4 +212,4 @@ Godot **4.7.2 便携版已装**：`E:\APPS\godot\Godot_v4.7.2-stable_win64.exe\G
 
 ## 飞书 / Lark
 
-官方 `@larksuite/cli` 已装（BD-005 钉 1.0.99），但**还没配置**：`lark-cli auth status` 返回 `not_configured`。首次使用先在后台跑 `lark-cli config init --new`，从输出里取验证 URL 在浏览器里完成，再 `lark-cli auth login`；`auth status` 能看到身份后才用 `lark-doc` / `lark-wiki` / `lark-shared`。不要自己拼开放平台 HTTP 请求；命令细节见 `docs/lark-cli.md`。
+官方 `@larksuite/cli` 已装（BD-007 钉 1.0.99），但**还没配置**：`lark-cli auth status` 返回 `not_configured`。首次使用先在后台跑 `lark-cli config init --new`，从输出里取验证 URL 在浏览器里完成，再 `lark-cli auth login`；`auth status` 能看到身份后才用 `lark-doc` / `lark-wiki` / `lark-shared`。不要自己拼开放平台 HTTP 请求；命令细节见 `docs/lark-cli.md`。

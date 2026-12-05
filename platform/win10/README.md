@@ -56,19 +56,20 @@ down. Only genuinely Windows-only work goes on this branch.
 | `verify.ps1` | Read-only health check: prints PASS/FAIL per signal and exits non-zero on failure |
 | `AGENTS.win10.md` | Global agent instructions for Windows (installed as `~/.config/opencode/AGENTS.md`) |
 | `../../docs/win10-setup.md` | Human runbook: what to install, in what order, and why |
+| `../../docs/win10-restart.md` | Reboot runbook: start/verify the local stack, logs, autostart, troubleshooting |
 
 ## Version pins
 
 The Windows machine runs the **same BD** as the container (see `versions/BD-INDEX.md`);
-`setup.ps1` hard-codes those pins, currently from `BD-005`:
+`setup.ps1` hard-codes those pins, currently from `BD-007`:
 
 | Package | Version |
 |---|---|
-| `@opencode/cli` | 2.4.2 |
+| `@opencode/cli` | 2.4.3 |
 | `@openchamber/web` | 2.8.0 (official npm) |
-| `@colbymchenry/codegraph` | 1.6.4 |
+| `@colbymchenry/codegraph` | 1.6.7 |
 | `playwright` | 1.65.1 |
 | `@larksuite/cli` | 1.0.99 |
 
 `magic-context` is not an npm global: it is the plugin spec inside `opencode.jsonc`
-(`0.49.85`), so it follows the config copy.
+(`0.49.93`), so it follows the config copy.

@@ -1,16 +1,18 @@
 # Agent stack on Windows 10
 
-Same BD as the container (`versions/BD-INDEX.md`, currently `BD-005`), same config, no
+Same BD as the container (`versions/BD-INDEX.md`, currently `BD-007`), same config, no
 KasmVNC/ttyd/tini. This branch (`win10-compat`) is `main` plus `platform/win10/`.
+
+Machine already set up and you just rebooted? Use [`win10-restart.md`](./win10-restart.md).
 
 ## What runs where
 
 | Piece | Container | Windows 10 |
 |---|---|---|
-| `opencode` | `@opencode/cli@2.4.2` (npm) | same, npm — ships its own `opencode.exe`, no Node needed |
+| `opencode` | `@opencode/cli@2.4.3` (npm) | same, npm — ships its own `opencode.exe`, no Node needed |
 | OpenChamber | `@openchamber/web@2.8.0` (official npm), `openchamber serve` | same package, same command |
-| magic-context | `0.49.85` (plugin inside opencode) | same |
-| codegraph | `1.6.4` | same, has `codegraph-win32-x64` |
+| magic-context | `0.49.93` (plugin inside opencode) | same |
+| codegraph | `1.6.7` | same, has `codegraph-win32-x64` |
 | playwright | `1.65.1`, CDP attach | same; points at your local Chrome |
 | lark-cli | `@larksuite/cli@1.0.99` | same; authorise per machine |
 | ttyd / KasmVNC / tini | required | **not installed, not needed** |
@@ -142,8 +144,8 @@ only when browser takeover is needed. After changing `.env`, a running server ne
 | Symptom | Cause | Fix |
 |---|---|---|
 | `npm i -g` fails with `EBADENGINE` | Node < 24.14 | upgrade Node, reopen shell |
-| OpenChamber starts, chat never answers | opencode missing or version mismatch | `verify.ps1`; reinstall `@opencode/cli@2.4.2` |
-| Chat answers, then every turn fails with a schema error | magic-context and opencode out of step | the plugin version is pinned inside `opencode.jsonc`; re-run `setup.ps1` so the copy matches BD-005 |
+| OpenChamber starts, chat never answers | opencode missing or version mismatch | `verify.ps1`; reinstall `@opencode/cli@2.4.3` |
+| Chat answers, then every turn fails with a schema error | magic-context and opencode out of step | the plugin version is pinned inside `opencode.jsonc`; re-run `setup.ps1` so the copy matches BD-007 |
 | `openchamber` command not found after install | npm global bin not on PATH | add `%APPDATA%\npm` to `PATH` |
 | installed with fnm / nvm-windows, commands missing after switching Node | global packages live inside the Node installation, not `%APPDATA%\npm` | `npm root -g` prints the real root; re-run `setup.ps1` after switching Node versions |
 | `ERR_INVALID_PACKAGE_CONFIG` under `.config\opencode` | a stray `package.json` inside `opencode\` | delete it; the valid one lives in `.config\` (parent) |

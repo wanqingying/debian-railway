@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     Idempotent: safe to re-run. Installs the globally-installed npm packages at the
-    BD-005 versions, then copies this repo's non-sensitive config into
+    BD-007 versions, then copies this repo's non-sensitive config into
     %USERPROFILE%\.config. Secrets are never written: run `opencode auth login` for
     the opencode-go subscription and set A6API_API_KEY (image_generate) plus
     EMBEDDING_API_KEY (magic-context) in your environment.
@@ -46,10 +46,10 @@ if (-not $RepoRoot) {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-# --- version pins: keep in sync with versions/bd/BD-005.md -------------------
-$OPENCODE_VERSION    = '2.4.2'
+# --- version pins: keep in sync with versions/bd/BD-007.md -------------------
+$OPENCODE_VERSION    = '2.4.3'
 $OPENCHAMBER_VERSION = '2.8.0'
-$CODEGRAPH_VERSION   = '1.6.4'
+$CODEGRAPH_VERSION   = '1.6.7'
 $PLAYWRIGHT_VERSION  = '1.65.1'
 $LARK_CLI_VERSION    = '1.0.99'
 $MIN_NODE_VERSION    = [version]'24.14.0'   # @openchamber/web engines requirement
@@ -160,6 +160,30 @@ if ($SkipGlobalPackages) {
     # If this ever starts failing, install Visual Studio Build Tools and retry.
 }
 
+# --- 2b. OpenChamber prompt patch (decide) -----------------------------------
+# The container image patches the installed @openchamber/web at build time so the
+# decide skill, not OpenChamber's built-in guidance, chooses the interaction
+# carrier. A stock npm install has the original wording, so the same patch has to
+# be applied here. The script is idempotent: exit 0 = every patch is in place,
+# 3 = wording drifted upstream (a warning, not a failure - OpenChamber still runs,
+# decide just falls back to native UI).
+$patchScript = Join-Path (Join-Path $RepoRoot 'scripts') 'patch-openchamber-decide.cjs'
+$ocRoot = Join-Path (Get-GlobalRoot) '@openchamber\web'
+if ((Test-Path -LiteralPath $patchScript) -and (Test-Path -LiteralPath $ocRoot)) {
+    $patchOut = cmd /c "node `"$patchScript`" `"$ocRoot`" 2>&1"
+    $patchCode = $LASTEXITCODE
+    ($patchOut -join "`n") -split "`r?`n" | Where-Object { $_ -match '^\[decide-patch\]' } | ForEach-Object { Write-Host "    $_" }
+    if ($patchCode -eq 0) {
+        Ok 'decide patch in place (OpenChamber guidance rewritten)'
+    } elseif ($patchCode -eq 3) {
+        Warn 'decide patch: OpenChamber wording drifted - decide falls back to native ui; update scripts/patch-openchamber-decide.cjs'
+    } else {
+        Warn "decide patch: exit $patchCode - see the lines above"
+    }
+} else {
+    Warn "decide patch skipped: missing $patchScript or $ocRoot"
+}
+
 # --- 3. config copy ----------------------------------------------------------
 Step '3/6 config'
 
@@ -173,21 +197,37 @@ Copy-Item ((Join-Path (Join-Path (Join-Path $RepoRoot 'opencode-config') 'cortex
 Copy-Item ((Join-Path (Join-Path $RepoRoot 'opencode-config') 'package.json')) (Join-Path $configHome 'package.json') -Force
 Copy-Item (Join-Path $PSScriptRoot 'AGENTS.win10.md')          (Join-Path $opencodeCfg 'AGENTS.md') -Force
 
-# opencode.jsonc is otherwise copied verbatim, but its worktree.directory is the
-# container's /workspace/worktrees - a path this machine does not have, which would
-# make OpenChamber's "New worktree" create a directory nobody can open. Rewrite that
-# one value (backslashes escaped for JSON) and leave every other key alone.
+# opencode.jsonc is otherwise copied verbatim, but two kinds of value point at
+# paths this machine does not have:
+#   * worktree.directory - the container's /workspace/worktrees, which would make
+#     OpenChamber's "New worktree" create a directory nobody can open;
+#   * the two MCP header entries that read a key from a file by absolute container
+#     path (langsmith, neon). A missing file leaves that server unauthorized, the
+#     same as a container whose volume has no secret, but the path has to exist
+#     before dropping a key in is even possible.
+# Both are rewritten in place; every other key is left alone.
 $jsoncPath = Join-Path $opencodeCfg 'opencode.jsonc'
 if (Test-Path $jsoncPath) {
     $content  = Get-Content -Raw -Path $jsoncPath
     $jsonPath = $WorktreeRoot -replace '\\', '\\'
     $patched  = $content -replace '"directory":\s*"/workspace/worktrees"', ('"directory": "{0}"' -f $jsonPath)
     if ($patched -ne $content) {
-        [System.IO.File]::WriteAllText($jsoncPath, $patched)
         Ok "worktree.directory -> $WorktreeRoot"
     } else {
         Warn 'worktree.directory not found in opencode.jsonc - the container pin changed; check by hand'
     }
+
+    # JSON string escapes: one backslash in the value is two in the file.
+    $secretsWin = (Join-Path $opencodeCfg 'secrets').Replace('\', '\\')
+    $beforeSecrets = $patched
+    $patched = $patched.Replace('{file:/workspace/.opencode/config/opencode/secrets/', ('{file:' + $secretsWin + '\\'))
+    if ($patched -ne $beforeSecrets) {
+        Ok "MCP secret paths -> $configHome\opencode\secrets"
+    } elseif ($beforeSecrets -match '\{file:/workspace/') {
+        Warn 'MCP secret paths still point into /workspace - check the {file:...} entries by hand'
+    }
+
+    [System.IO.File]::WriteAllText($jsoncPath, $patched)
 }
 Ok "config copied to $configHome"
 
@@ -202,6 +242,67 @@ foreach ($skill in $retiredSkills) {
     if (Test-Path -LiteralPath $dir) {
         Remove-Item -LiteralPath $dir -Recurse -Force
         Ok "pruned retired skill: $skill"
+    }
+}
+
+# The playwright-cli skill's preamble describes the container's browser (a baked
+# Chrome for Testing under /opt/ms-playwright, driven by `pw`). None of that exists
+# here - this machine attaches to the user's own Chrome on CDP 9222 - so insert a
+# Windows override right after the front matter. An insertion (not a replacement)
+# keeps working when upstream rewords the section below it.
+$pwSkill = Join-Path (Join-Path (Join-Path $opencodeCfg 'skills') 'playwright-cli') 'SKILL.md'
+if (Test-Path -LiteralPath $pwSkill) {
+    $text = Get-Content -Raw -LiteralPath $pwSkill
+    if ($text -notmatch 'Windows override \(platform/win10/setup\.ps1\)') {
+        $marker = "---`n"
+        $end = $text.IndexOf($marker, $text.IndexOf($marker) + $marker.Length)
+        if ($end -gt 0) {
+            $note = @"
+
+> **Windows override (platform/win10/setup.ps1)** — ignore the container setup below.
+> There is no `pw` wrapper and no baked browser on this machine: Playwright attaches to
+> your own Chrome, started as
+> ``chrome.exe --remote-debugging-port=9222 --user-data-dir="E:\chrome-debug"``.
+> Use ``connectOverCDP('http://127.0.0.1:9222', { noDefaults: true, isLocal: true })``
+> or ``playwright cli attach --cdp=http://127.0.0.1:9222``, and never start another
+> browser or a headless one.
+
+"@
+            $at = $end + $marker.Length
+            $text = $text.Substring(0, $at) + $note + $text.Substring($at)
+            [System.IO.File]::WriteAllText($pwSkill, $text)
+            Ok 'playwright-cli SKILL.md: Windows browser override inserted'
+        } else {
+            Warn 'playwright-cli SKILL.md: no closing front-matter fence - override skipped'
+        }
+    }
+}
+
+# /ctx-clean tells the agent to run the ctx-flush helper, spelled the way a POSIX
+# shell expands it: `${XDG_CONFIG_HOME:-$HOME/.config}` and `python3`. Neither works
+# here - PowerShell does not expand that form, and `python3` on Windows is the Store
+# stub. Rewrite both literals in the copied command; if upstream rewords the line the
+# pattern stops matching, so say so instead of shipping a command that cannot run.
+$ctx = Get-Command python -ErrorAction SilentlyContinue
+if (-not $ctx) { Warn 'python not on PATH - /ctx-clean cannot flush until a Python 3 is installed' }
+$ctxClean = Join-Path (Join-Path $opencodeCfg 'commands') 'ctx-clean.md'
+if (Test-Path -LiteralPath $ctxClean) {
+    $text = Get-Content -Raw -LiteralPath $ctxClean
+    $win  = $text.Replace('${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/ctx-flush', '%USERPROFILE%\.config\opencode\bin\ctx-flush').Replace('`python3`', '`python`')
+    if ($win -ne $text) {
+        [System.IO.File]::WriteAllText($ctxClean, $win)
+        Ok 'ctx-clean.md rewritten for Windows (python, %USERPROFILE%)'
+    } else {
+        Warn 'ctx-clean.md: POSIX form not found - upstream reworded it; check /ctx-clean by hand'
+    }
+    # Appended, not substituted: the command says "run <path>", which a POSIX shell
+    # executes through the shebang and Windows cannot. Keeps working if upstream
+    # rewords step 2.
+    $win = Get-Content -Raw -LiteralPath $ctxClean
+    if ($win -notmatch 'Windows \(platform/win10/setup\.ps1\)') {
+        $note = "`n`n> Windows（platform/win10/setup.ps1）：本机直接执行这个文件不成立，用 python 显式调用 —— ``python ""%USERPROFILE%\.config\opencode\bin\ctx-flush""``；``python3`` 是 Microsoft Store 的占位符，不要用。`n"
+        [System.IO.File]::AppendAllText($ctxClean, $note)
+        Ok 'ctx-clean.md: Windows invocation note appended'
     }
 }
 
