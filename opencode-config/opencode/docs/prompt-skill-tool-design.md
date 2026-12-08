@@ -220,6 +220,8 @@ Real failure, 2026-12: an agent reported a merged PR as "`fetch_google_ads` pinn
 
 Anti-AI-slop rule sets (`stop-slop` and its forks) do not fix this. They optimise for reading as human — banned words, no forced triads, varied rhythm — and rewrite one dense sentence into five natural ones without adding the missing why, cost or coverage gap. Comprehension and naturalness are separate tests.
 
+**The rule file pays the tax it imposes.** A style section long enough to be a checklist is itself unreadable, which is the failure it is meant to prevent. The section therefore leads with one principle — deliver complete information in the most economical form, and only what the reader needs or asked for — use it when the type is unclear, and keeps the six-row table plus four bullets, roughly 40% shorter than the first draft.
+
 ### The carve-outs are the design, not an afterthought
 
 Every published concise style keeps exceptions, and the same ones:
