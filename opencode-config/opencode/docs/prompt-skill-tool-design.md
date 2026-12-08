@@ -210,7 +210,9 @@ Business writing calls this BLUF — bottom line up front.
 | Do | what do I run, what counts as success | command, preconditions, expected output, failure path |
 | Know | does this need me | one line, plus whether they must act |
 
-Classify by action, not by topic. The same work lands in different types: a merged PR is *accept* to a reviewer and *decide* to whoever pays for it. Topic names (report, proposal, diagnosis) cannot set the format; the action can. Six types need three shapes: decide / accept / hand off share conclusion → basis → cost or gap → what is needed from them; understand is background → intuition → mechanism → limits; do is a checklist and know is one line.
+Classify by action, not by topic. The same work lands in different types: a merged PR is *accept* to a reviewer and *decide* to whoever pays for it. Topic names (report, proposal, diagnosis) cannot set the format; the action can. Six types need three shapes: decide / accept / hand off share conclusion → basis → cost or gap → what is needed from them; understand is background → one worked example with toy data → mechanism → limits; do is a checklist and know is one line. "Intuition before detail" is not usable as written — the example is what makes the reader see the mechanism, so the rule names the example.
+
+Two constraints carry more weight than they look. **One name per thing**: the same object keeps one word throughout, because synonym rotation makes the reader decide whether two names mean two things — the 2026-12 report mixed 静播, text/image and 创意 for one category. **No identifier in the first paragraph**, because a symbol in the opening forces the reader to parse the name before they have the conclusion.
 
 **Report the half the artefact cannot show.** The diff has the what and not the why or the cost; a design doc has the options and not the reason for rejecting them; a log has what ran and not whether to step in. That half is the reply. A model defaults to summarising its own trajectory, which is the half the reader already holds.
 
