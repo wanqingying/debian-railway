@@ -197,6 +197,27 @@ Claude Code ships one, and its shape is the reusable part:
 
 Business writing calls this BLUF — bottom line up front.
 
+### BLUF is not enough: type the reply by the reader's next action
+
+"Lead with the answer" fixes where the conclusion goes, not what it must contain or what else the reply owes. A one-line conclusion is satisfiable by a change list, which is how it fails: "pinned `platform: "youtube"` in `fetch_google_ads`" leads the reply and the reader still cannot tell whether to approve it. Type the reply by what the reader does next; each type carries a checkable set of required parts.
+
+| Type | Reader's question | Must include |
+|---|---|---|
+| Decide | should I approve, at what cost | conclusion, basis, **what is given up**, the call needed |
+| Accept | is it right, what was not checked | what changed, why, how it was verified, **what was not verified**, blast radius |
+| Hand off | where does it stand, what next | state, done, not done, blocker, next step |
+| Understand | why is it like this, how do I judge it myself | background, intuition before detail, mechanism, limits |
+| Do | what do I run, what counts as success | command, preconditions, expected output, failure path |
+| Know | does this need me | one line, plus whether they must act |
+
+Classify by action, not by topic. The same work lands in different types: a merged PR is *accept* to a reviewer and *decide* to whoever pays for it. Topic names (report, proposal, diagnosis) cannot set the format; the action can. Six types need three shapes: decide / accept / hand off share conclusion → basis → cost or gap → what is needed from them; understand is background → intuition → mechanism → limits; do is a checklist and know is one line.
+
+**Report the half the artefact cannot show.** The diff has the what and not the why or the cost; a design doc has the options and not the reason for rejecting them; a log has what ran and not whether to step in. That half is the reply. A model defaults to summarising its own trajectory, which is the half the reader already holds.
+
+Real failure, 2026-12: an agent reported a merged PR as "`fetch_google_ads` pinned to `platform: "youtube"` — 13,296 of 16,617 production Google rows (80%) are text/image, the only readable Google media is `video_url` (`competitor_ads.py:132`), so stills burn about $20 of that source's $25". Every clause was true and the reader replied "I don't understand what the problem is or how it was solved." Three things were missing: the reader's unit ($20, not row counts), the problem stated before its evidence, and the cost of the change.
+
+Anti-AI-slop rule sets (`stop-slop` and its forks) do not fix this. They optimise for reading as human — banned words, no forced triads, varied rhythm — and rewrite one dense sentence into five natural ones without adding the missing why, cost or coverage gap. Comprehension and naturalness are separate tests.
+
 ### The carve-outs are the design, not an afterthought
 
 Every published concise style keeps exceptions, and the same ones:
@@ -400,3 +421,8 @@ Calls per task (many redundant → bad pagination defaults), error rate per para
 | [ai-agents-from-zero 1-2](https://github.com/didilili/ai-agents-from-zero/blob/main/1-2-%E6%8F%90%E7%A4%BA%E8%AF%8D%E5%B7%A5%E7%A8%8B%E5%9F%BA%E7%A1%80.md) | undated (2025–26) | Delimiters separating instruction from data; system = stable, user = current task; output format as a contract | Low-medium and undated — its six-element template is for one-shot content prompts and does not transfer to agent instructions |
 | [ai-agents-from-zero 13](https://github.com/didilili/ai-agents-from-zero/blob/main/13-%E6%8F%90%E7%A4%BA%E8%AF%8D%E4%B8%8E%E6%B6%88%E6%81%AF%E6%A8%A1%E6%9D%BF.md) | undated (2025–26) | Stable vs dynamic split; history resent; prompts externalised for versioning | Low — mostly framework mechanics |
 | [prompt-optimizer](https://github.com/linshenkx/prompt-optimizer) (41.5k★) | living repo | Prompts as versioned assets; optimise → evaluate → compare | Low — a product, not a source of principles; one-click "optimisation" tends to inflate prompts, which §2.3 rejects |
+| [Karpathy — output formats](https://x.com/karpathy/status/2105819303471976479) | 2026-10-02 | Understanding model output becomes the bottleneck; ASD-STE100 as a writing constraint, usable at "80% strength"; then diagrams, HTML, explainer video | Practitioner advice from one strong user. The ASD-STE100 claim is about constrained language being more readable, not a measured comprehension gain |
+| [Litt — Understanding is the new bottleneck](https://www.geoffreylitt.com/2026/07/02/understanding-is-the-new-bottleneck) + [HN thread](https://news.ycombinator.com/item?id=49290299) | 2026-07 | Understand to participate, not only to verify; explainer docs, quizzes, micro-worlds. HN: LLM PR descriptions "describe the mechanical changes and have no sense of motivation"; a 3–5 sentence what+why clamp covers ~90% | Practitioner evidence plus a 240-comment thread, not a measurement. The clamp is one team's report, and another commenter argues length must follow the change |
+| [Curse of knowledge (Newton 1990; Camerer, Loewenstein & Weber 1989)](https://managementforeveryone.com/concepts/curse-knowledge/) | 1990 / 1989 | Tappers predicted 50% recognition, listeners named 3 of 120 (2.5%); expertise removes the ability to model not-knowing | Classic, robust experiment. Its application to agent replies is an analogy, not a measurement on models |
+| [Answer-first stack](https://involvepro.com/insights/aeo/answer-first-content/) | undated, read 2026-12 | Question → direct answer → conditions → evidence → explanation → next decision, with conditions before evidence so a reader who stops early is still safe | A framework (CC BY 4.0), not evidence. The ordering principle transfers; the SEO framing does not |
+| [Minto — Pyramid Principle / SCQA](https://www.barbaraminto.com/concept) | 1985, read 2026-12 | Conclusion first, then grouped support; SCQA makes the reader ask the question the answer settles | Standard consulting method, widely adopted and not experimentally validated |
