@@ -72,7 +72,13 @@ cmd_new() {
         # plain `git push` would aim at main.
         git worktree add --no-track -b "$branch" "$dest" "$base"
     fi
+
+    # A worktree is a throwaway checkout: a CodeGraph index here is a copy of the
+    # main repository's graph (250 MB on joops) and a second daemon to keep it
+    # fresh. Worktrees stay unindexed; query the main checkout instead.
+    rm -rf "$dest/.codegraph"
     echo "wt: $dest  (base: $base)"
+    echo "wt: no codegraph index here — use: codegraph explore --path $root \"...\""
 }
 
 cmd_remove() {

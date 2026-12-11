@@ -151,6 +151,7 @@ All code comments and documentation (README, docs, commit messages, PR descripti
 - 分析 / 查看代码优先用 `codegraph_explore`；搜索参数和符号用**英文**（代码符号都是英文字母，别用中文搜索）。
 - 执行搜索 / 分析前先 `codegraph sync` 同步代码变更。常用：`sync`（增量） · `index`（重建） · `status` · `files`。
 - **没有 `.codegraph/` 的项目不要自己 `codegraph init`** —— 建索引是用户的决定；告知用户该目录未建索引，然后用 grep/glob 继续。
+- **worktree 不建索引**：`codegraph init` / `index` / `sync` 只在主 checkout 里跑。每个 worktree 的索引等于主仓的一份 ~250 MB 复制，外加一个常驻 daemon；worktree 里要查代码，用 `codegraph explore --path <主仓> "..."`，或直接 grep/read。
 
 ## 浏览器
 
