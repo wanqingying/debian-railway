@@ -62,11 +62,11 @@
 | 组件 | 包 / 来源 | 仓库锁定版本（现网见索引） | 锁点（唯一真值） | 级别 |
 | --- | --- | --- | --- | --- |
 | OpenCode（agent 本体） | `@opencode/cli` | `2.4.2` | `Dockerfile` 的 `npm i -g …@opencode/cli@<v>` + `scripts/install-tools.sh` 的 `OPENCODE_VERSION` | L0 |
-| OpenChamber（Web UI / 托管 opencode） | `@openchamber/web` | `2.8.0` | `Dockerfile` 的 npm pin + `scripts/install-tools.sh` 的 `OPENCHAMBER_VERSION` | L0 |
-| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.93` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
+| OpenChamber（Web UI / 托管 opencode） | `@openchamber/web` | `2.9.1` | `Dockerfile` 的 npm pin + `scripts/install-tools.sh` 的 `OPENCHAMBER_VERSION` | L0 |
+| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.132` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
 | codegraph（代码索引 MCP） | `@colbymchenry/codegraph` | `1.6.7` | `Dockerfile` 的 `@colbymchenry/codegraph@<v>` + `scripts/install-tools.sh` 的 `CODEGRAPH_VERSION` | L1 |
-| Playwright（CLI + library） | `playwright` / `playwright-core` | `1.65.1` | `Dockerfile` + `package.json` / `package-lock.json`；接管入口 `scripts/pw` | L1 |
-| 无头浏览器（Chrome for Testing） | playwright 自带构建 | 随 `playwright@1.65.1`（Chrome 159） | `Dockerfile` 的 `playwright install --no-shell chromium` + `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` | L1 |
+| Playwright（CLI + library） | `playwright` / `playwright-core` | `1.66.0` | `Dockerfile` + `package.json` / `package-lock.json`；接管入口 `scripts/pw` | L1 |
+| 无头浏览器（Chrome for Testing） | playwright 自带构建 | 随 `playwright@1.66.0`（Chrome 160） | `Dockerfile` 的 `playwright install --no-shell chromium` + `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` | L1 |
 | pnpm | corepack | `12.23.0` | `Dockerfile` + `scripts/install-tools.sh` 的 `corepack prepare pnpm@<v>` | L1 |
 | Python / uv | apt + uv installer | Python `3.12.x` / uv 取 latest | `scripts/install-tools.sh` | L1 |
 | Node.js | NodeSource `setup_24.x` | `24.x`（构建时最新 minor） | `Dockerfile` | L2 |

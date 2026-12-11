@@ -8,7 +8,7 @@ allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(npx playwright:*) Bash(npx
 
 > **This container's fixed setup — read this first**
 >
-> `playwright` 1.65.1 is installed globally (CLI + library), and the Chrome for Testing it
+> `playwright` 1.66.0 is installed globally (CLI + library), and the Chrome for Testing it
 > manages is baked into the image (`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`) and already
 > running **headless** with CDP on `127.0.0.1:9222`. Its profile lives on the volume, so
 > automating it means **reusing a signed-in session**. There is no VNC: a step only a human can

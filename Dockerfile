@@ -128,7 +128,7 @@ RUN curl -Ls https://cli.doppler.com/install.sh | sh \
 #   @railway/cli : ships a postinstall -> needs --allow-scripts under npm 11
 #   openchamber  : the official Web UI, pinned with the OpenCode CLI (see BD-005).
 RUN npm i -g neon \
-    && npm i -g '@openchamber/web@2.8.0' \
+    && npm i -g '@openchamber/web@2.9.1' \
     && npm cache clean --force
 
 # `--allow-scripts` is given per package that ships an install script. Both are known to
@@ -189,7 +189,7 @@ RUN npm i -g \
         --allow-scripts=@railway/cli \
         --allow-scripts=@opencode/cli \
         --allow-scripts=@larksuite/cli \
-        "@railway/cli" "@opencode/cli@2.4.3" "@colbymchenry/codegraph@1.6.7" "playwright@1.65.1" \
+        "@railway/cli" "@opencode/cli@2.5.1" "@colbymchenry/codegraph@1.6.7" "playwright@1.66.0" \
         "@larksuite/cli@1.0.99" \
     && printf '#!/bin/sh\nexec playwright cli "$@"\n' > /usr/local/bin/playwright-cli \
     && chmod +x /usr/local/bin/playwright-cli \
@@ -232,9 +232,9 @@ RUN set -eu; \
     python3 -c 'import pypdf, pdfminer' || fail "pypdf/pdfminer missing"; \
     test "$(pnpm --version)" = '12.23.0' || fail "pnpm is not 12.23.0"; \
     node --version | grep -q '^v24\.' || fail "node is not 24.x"; \
-    test "$(opencode --version)" = 'opencode v2.4.3' || fail "opencode is not 2.4.3"; \
+    test "$(opencode --version)" = 'opencode v2.5.1' || fail "opencode is not 2.5.1"; \
     test "$(codegraph --version)" = '1.6.7' || fail "codegraph is not 1.6.7"; \
-    test "$(openchamber --version)" = '2.8.0' || fail "openchamber is not 2.8.0"; \
+    test "$(openchamber --version)" = '2.9.1' || fail "openchamber is not 2.9.1"; \
     test -f "$(npm root -g)/@openchamber/web/dist/index.html" || fail "OpenChamber Web UI missing"; \
     echo "browser: headless Chrome for Testing at $CHROME_BIN"; \
     echo "baked toolchain OK"

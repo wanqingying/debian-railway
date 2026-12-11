@@ -154,7 +154,7 @@ fi
 # OpenChamber owns the managed OpenCode server (see entrypoint.sh).
 # Install failure is non-fatal so a broken upstream release can't take down SSH;
 # the web UI is just skipped (entrypoint.sh already guards on `command -v openchamber`).
-OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.8.0}"
+OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.9.1}"
 log "OpenChamber ${OPENCHAMBER_VERSION} (upstream npm)"
 if ! command -v openchamber >/dev/null 2>&1; then
   npm install -g "@openchamber/web@${OPENCHAMBER_VERSION}" >/dev/null \
@@ -176,7 +176,7 @@ fi
 # install; this is the fallback when the baked copy is missing. Keep the pin in
 # sync with the Dockerfile line. Installed per boot because
 # /usr/local (npm global) is wiped on redeploy.
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.3}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.5.1}"
 log "OpenCode CLI (v2) ${OPENCODE_VERSION}"
 if ! command -v opencode >/dev/null 2>&1; then
   npm install -g --allow-scripts=@opencode/cli "@opencode/cli@${OPENCODE_VERSION}" >/dev/null \

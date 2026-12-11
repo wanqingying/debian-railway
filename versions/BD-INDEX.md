@@ -6,9 +6,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| BD | [BD-007](bd/BD-007.md) |
-| 冻结日期 | 2026-12-01 |
-| 状态 | `current`（2026-12-01 部署；BD-006 r1 的 OpenChamber 提示词补丁与 r2 的 `/ctx-clean` 已并入，版本矩阵未变；下游开发容器未同步） |
+| BD | [BD-008](bd/BD-008.md) |
+| 冻结日期 | 2026-12-11 |
+| 状态 | `current`（2026-12-11 部署；含 BD-006 r1 的 OpenChamber 提示词补丁与 r2 的 `/ctx-clean`；下游开发容器未同步） |
 
 ## 时间线
 
@@ -27,19 +27,22 @@
 | [BD-006](bd/BD-006.md) | 2026-12-01 | **2.4.3** | 2.8.0（官方 npm，保持） | **0.49.93** | **1.6.7** | 1.65.1 | `superseded by BD-006 (r1)` | 未同步 | magic-context 修掉 OpenCode 2.3/2.4 请求超窗、`MC-S06` 后每轮被拒、历史缩短后消息漏发、网关 413 后十分钟 `Aborted`；OpenChamber 因 #7706 留在 2.8.0 |
 | [BD-006](bd/BD-006.md)（r1） | 2026-12-03 | 2.4.3 | 2.8.0（官方 npm，保持） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-006 (r2)` | 待构建部署（代码已并入下游镜像源码 `7574851`） | 版本矩阵不变，新增**构建期 OpenChamber 提示词补丁**：把「工作方向必须原生 ui」改成交给 `decide` 选载体；三处字面量替换，幂等，上游改措辞时跳过并告警、不中断构建与启动 |
 | [BD-006](bd/BD-006.md)（r2） | 2026-12-03 | 2.4.3 | 2.8.0（官方 npm，保持） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-007` | 代码已并入下游镜像源码（`3aed4b3`），待构建部署 | 版本矩阵不变，新增 `/ctx-clean` 命令 + `ctx-flush` 辅助脚本：agent 标记后同一轮立即 flush，省掉手动 `/ctx-flush`；`/ctx-reduce` 保持原样（只标记），避免模型例行清理被强制 flush；r1 的提示词补丁继续生效 |
-| [BD-007](bd/BD-007.md) | 2026-12-01 | 2.4.3 | 2.8.0（官方 npm，Hold） | 0.49.93 | 1.6.7 | 1.65.1 | `current` | 未同步 | 浏览器层换成无头 Chrome for Testing（playwright 自带，`--headless=new`，CDP only），移除 KasmVNC / Debian chromium / fluxbox / X 依赖；人肉步骤改为截图或隧道 DevTools |
+| [BD-007](bd/BD-007.md) | 2026-12-01 | 2.4.3 | 2.8.0（官方 npm，Hold） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-008` | 未同步 | 浏览器层换成无头 Chrome for Testing（playwright 自带，`--headless=new`，CDP only），移除 KasmVNC / Debian chromium / fluxbox / X 依赖；人肉步骤改为截图或隧道 DevTools |
+| [BD-008](bd/BD-008.md) | 2026-12-11 | **2.5.1** | **2.9.1**（官方 npm，Hold 解除） | **0.49.132** | 1.6.7（latest） | **1.66.0**（Chrome 160） | `current` | 未同步 | 一次性升到最新：2.9.1 修掉 2.9.0 的发送滚动（#8219 行为）；MC 0.49.95→0.49.132 修网关 413 重试、instruction notice 累积、摘要/索引/重载卡全服务器会话；OpenCode 2.5.x 远程 MCP 跨目录共享连接；playwright 1.66 换 Chrome 160 |
 
 > 「下游同步」= 同一组锁点已落到下游开发容器（顺序与核对项见[手册 §9](README.md)）。没打勾说明该 BD 只在 railway 生效，两个容器行为会不一致。
 
 ## 活跃 Hold（刻意不升级）
 
-以下为**现网 BD-007** 的 Hold。
+以下为**现网 BD-008** 的 Hold。
 
 | 组件 | 暂缓 | 解除条件 |
 | --- | --- | --- |
-| OpenChamber | `2.8.1` / `2.8.2`：长时间运行后每次 `/health` 探测都可能长时间阻塞 Web 服务（[#7706](https://github.com/openchamber/openchamber/issues/7706)，修复 PR [#7703](https://github.com/openchamber/openchamber/pull/7703)、[#7707](https://github.com/openchamber/openchamber/pull/7707) 未合并） | 官方稳定版包含修复，并验证长时间运行后的 `/health` |
+| pnpm | `12.29.0`：只服务飞书桥的 lockfile 安装，收益低于一次镜像验证 | 飞书桥 lockfile 需要新特性时 |
 | lark-cli | `1.0.100`：文档创建/更新失败的报告尚未排除（[#2935](https://github.com/larksuite/cli/issues/2935)）；凭证刷新也有待核对（[#2936](https://github.com/larksuite/cli/issues/2936)） | 新版在隔离授权下通过文档读写及暂时网络失败后的续期 |
 | ttyd | `1.7.7`：可选 Web 终端存在崩溃报告（[#1546](https://github.com/tsl0922/ttyd/issues/1546)）；保留旧 pin 不等于断言旧版不受影响 | 官方稳定版修复并验证鉴权及终端连接 |
+
+OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](https://github.com/openchamber/openchamber/issues/7706)）在 BD-008 解除：2.9.1 的 libc 探测已带缓存，且 2.8.0 本身没有这段探测代码。
 
 上一条（magic-context 停在 `0.49.34`、不升 `0.49.35`）已解除：其阻断项 [#838](https://github.com/cortexkit/magic-context/issues/838)（host fold 给无历史子会话写空摘要，OpenCode 2.2 每轮被 `Schema validation failed` 拒绝）于 2026-11-06 关闭，BD-003 直接取 `0.49.43`，并拿回 host fold 的长会话提速（25k 消息会话实测 1.3–2.0s → 0.33–0.49s/step）。[#834](https://github.com/cortexkit/magic-context/issues/834)（每 pass 复制全量历史 2–3 次）仍 open，但已不阻断升级。
 
